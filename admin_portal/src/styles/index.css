@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Colours, radii and shadows are taken from the admin prototype
+ * (my docs/rms_admin_panel.html). Use these via Tailwind utilities (bg-brand-900,
+ * text-muted, shadow-card, ...) instead of hard-coded values in components.
+ */
+@theme {
+  /* Brand */
+  --color-brand-950: #0d2e22;
+  --color-brand-900: #123d2d;
+  --color-brand-800: #17503b;
+  --color-brand-700: #1d6248;
+  --color-brand-100: #dcebe2;
+  --color-brand-50: #e9f3ed;
+  --color-gold-600: #b8903f;
+  --color-gold-500: #d6ad58;
+  --color-gold-100: #f5e9ce;
+
+  /* Neutrals */
+  --color-ink: #1d2b25;
+  --color-ink-soft: #405047;
+  --color-muted: #6b7871; /* darker than the prototype's #77847d for AA contrast */
+  --color-line: #e7ece8;
+  --color-line-strong: #d5ddd7;
+  --color-canvas: #f5f7f5;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fafcfb;
+
+  /* Sidebar text (on brand-900) */
+  --color-sidebar-text: #c7d8ce;
+  --color-sidebar-muted: #91ae9e;
+
+  /* Semantic */
+  --color-success-700: #277b4d;
+  --color-success-50: #e8f5ed;
+  --color-warning-700: #a66a1e;
+  --color-warning-50: #fff3df;
+  --color-danger-700: #b64b45;
+  --color-danger-600: #c84f4f;
+  --color-danger-50: #fdeceb;
+  --color-info-700: #3f6f96;
+  --color-info-50: #eaf2fa;
+
+  /* Typography */
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Radii & elevation */
+  --radius-control: 0.5rem;
+  --radius-card: 0.8rem;
+  --shadow-card: 0 8px 28px rgb(22 52 37 / 0.07);
+  --shadow-popover: 0 12px 32px rgb(13 46 34 / 0.16);
+
+  /* Layout */
+  --spacing-sidebar: 16.5rem;
+  --spacing-sidebar-collapsed: 4.75rem;
+  --spacing-header: 4.5rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans text-sm antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-500);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

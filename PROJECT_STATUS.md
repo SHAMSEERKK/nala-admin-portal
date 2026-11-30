@@ -1,0 +1,201 @@
+# Project status
+
+Last updated: 2026-11-30 (dynamic schedules, booking rules & reservation engine)
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundation: Django/DRF backend, PostgreSQL 17, Redis, Celery, React admin portal scaffold, Docker Compose, CI, database design | ✅ Complete |
+| 2 | Admin authentication + professional Admin Portal UI shell | ✅ Complete (verified, see below) |
+| 3a | Branches + global branch context (seeder, selector, X-Branch-ID scoping) | ✅ Complete (verified, see below) |
+| 3b | Table management & reservation engine (admin portal) | ✅ Complete (verified, see below) |
+| 3c | Walk-in booking enhancement (admin portal) | ✅ Complete (verified, see below) |
+| 3d | Dynamic schedules, calendar overrides, booking rules, gap-aware engine (admin portal + backend) | ✅ Complete (verified, see below) |
+| 3+ | Other modules (Branch Management CRUD, roles & permissions, menu, orders, …); customer web app redesign | ⏳ Waiting for instructions |
+
+## Phase 3d: Dynamic time slots, schedules & reservation engine (2026-11-30)
+
+Design: [reservations.md §2–§4, §8, §12–§13](docs/architecture/reservations.md). Impact audit: [booking-impact-audit.md](docs/architecture/booking-impact-audit.md). Screenshots: [docs/screenshots/schedule/](docs/screenshots/schedule/).
+
+- One schedule resolver for everything. It combines the weekly schedule (split and overnight hours), date overrides (special hours, holiday, closed), partial-day closures, online booking blocks and booking rules with fixed precedence, in the branch time zone.
+- Slots are generated on request, never stored. Each service period has its own interval and anchor (11:15 openings work); allowed durations; closing policy; closures removed. Gap-aware: short gaps can be booked only when an allowed duration fits. Durations are never shortened silently.
+- Smart gap optimization breaks ties in table allocation. Alternatives cover earlier/later times, shorter durations and other dates.
+- Each booking keeps a snapshot of its cleaning buffer and booking rule, so later changes apply only to new bookings.
+- Schedule changes (weekly, overrides, closures) are checked against upcoming reservations. A dry-run preview lists conflicts and the change is refused with 409 until staff resolve them. Bookings take a SHARE lock and schedule changes take an exclusive lock, so a booking can't race a closure.
+- Admin portal:
+  - new pages: Weekly Schedule, Calendar & Overrides, Booking Rules;
+  - rebuilt Booking Settings with a live preview from the backend;
+  - reservation form: duration, slot reasons, alternatives; walk-in duration; reschedule that excludes the booking itself; reservation list filters and columns;
+  - timeline: free gaps to click and book, closures, status and table filters, zoom;
+  - tables: "free until / free from"; dashboard: live dining panel and upcoming reservations; full-day and date-range blocks.
+- Migration `dining.0003` (backward compatible): new settings fields, `BookingRule`, `ScheduleClosure`, `SpecialOperatingDay.kind`, reservation buffer and rule snapshot, new index. Existing branches kept their interval and buffer, and their default duration stays allowed.
+
+| Check | Result |
+|---|---|
+| Backend tests (PostgreSQL) | **240 passed** (50+ new: schedule resolution, rules, closures, durations, buffers, gaps, alternatives, schedule conflicts, DST/India zones, permissions, branch isolation, closure-vs-booking race with real threads) |
+| Backend Ruff / format / migrations check | Clean / clean / no pending changes |
+| Admin portal | Type-check, ESLint, Prettier clean; **185/185 tests pass**; production build OK |
+| Live browser (device Asia/Kolkata, branch Europe/London) | **27/27**: settings preview of unsaved values and discard; create and delete a rule; weekly schedule; calendar holiday dry run, apply and restore; timeline gap opens a prefilled form; duration select; tables availability; reservation filters; no overflow at 390 px; no console or HTTP errors |
+
+## Phase 3c: Walk-in booking enhancement (2026-11-29)
+
+Design: [reservations.md §6, §6a, §6b](docs/architecture/reservations.md). Screenshots: [docs/screenshots/walk-in/](docs/screenshots/walk-in/).
+
+- Walk-ins need only guests, date and a slot chosen by staff (never "now"). Guest details are optional and stored as NULL ("Walk-in Guest").
+- "Confirm & seat guests" (current slot only, checked in) or "Confirm booking" (confirmed for the slot). Automatic or manual tables, with the reasons a table can't be used.
+- Scheduled times are kept separate from actual times (seated, left, cleaned). Added extend and cleaning done. Overdue parties stay occupied and the waiting booking is flagged.
+- Branch-time-zone slot generation is now done in UTC (fixes DST-change durations); invalid zones give a clear error.
+- Migration `dining.0002`: nullable guest fields (existing blanks become NULL; reversible) and `cleaning_completed_at`.
+
+| Check | Result |
+|---|---|
+| Backend tests (PostgreSQL) | **184 passed** (41 new, incl. walk-in vs online race with real threads, UK DST changes, Asia/Kolkata branch) |
+| Backend Ruff | Clean |
+| Admin portal | Type-check, ESLint, Prettier clean; **165/165 tests pass** (16 new); production build OK |
+| Live browser (admin device in Asia/Kolkata, branch in Europe/London) | 15/15: no slot preselected, booking without guest details, branch-time display, extend, cancel, no overflow at 390px, no console errors |
+
+**Existing bugs fixed:**
+- A seated party overrunning into the next booking's time showed the table as "Reserved" for the next booking, or as "Cleaning", instead of "Occupied".
+- Slot and period arithmetic across a DST change used wall-clock time.
+
+## Phase 3b: Table management & reservations
+
+Design, algorithm, concurrency protocol and API: [docs/architecture/reservations.md](docs/architecture/reservations.md). Screenshots: [docs/screenshots/reservations/](docs/screenshots/reservations/).
+
+**Delivered**
+- Backend `apps.dining`:
+  - models: sections, tables, combinations, booking settings, weekly and special hours, blocks, reservations, reservation-table assignments, reservation events, plus `core.AuditLog`;
+  - an availability snapshot and dynamic slots;
+  - an allocation engine with both strategies (single table priority by default, minimum wasted seats);
+  - a reservation service: holds, idempotency, lifecycle state machine, reassign, reschedule, early check-in, overrun handling, manager override;
+  - safeguards for future bookings;
+  - admin and public APIs, a hold-expiry beat task, and the `seed_dining` development command.
+- No double booking: tables are row-locked in a fixed order, availability is re-checked while the locks are held, retries handle lost races, and a PostgreSQL GiST exclusion constraint guarantees it at database level.
+- Admin portal:
+  - Tables page: summary, filters, and list, grid, floor and timeline views;
+  - table details drawer, floor plan editor;
+  - seating areas, combinations, blocks, time slots and booking settings pages;
+  - reservations (all, today, pending, walk-in & phone) and the reservation timeline;
+  - booking and walk-in form, reservation drawer with every lifecycle action.
+- **Customer web app:** a first version was built (`web_app/`, 30 tests). Per the owner (2026-11-29) the customer site will be redesigned later, so it is **paused**: its container is stopped and it is not part of this delivery. The public booking API stays.
+
+**Verification (2026-11-29)**
+
+| Check | Result |
+|---|---|
+| Backend tests (PostgreSQL) | **143 passed**, including the concurrency tests with real threads |
+| Backend Ruff | Clean |
+| Admin portal | Type-check, ESLint, Prettier clean; **149/149 tests pass**; production build OK |
+| Live browser check (admin) | 18/18 admin checks after fixes: every new page loads, a booking is created and cancelled through the UI, no console errors, no horizontal overflow at 390px |
+
+**Fixed during verification:**
+- In manual confirmation mode, an expired approval was rolled back instead of being saved as expired.
+- A seated party overrunning its end time didn't block a booking starting that minute.
+- Overnight slots were recombined onto the wrong calendar date in the staff booking form.
+- Mobile pages scrolled sideways because screen-reader-only header text escaped its table's scroll box.
+
+**Pending:** notifications (email/SMS), payment, Roles & Permissions (staff permission groups and branch assignments), customer site redesign.
+
+## Phase 3a: Branches and global branch context
+
+**Delivered**
+- Backend `apps.branches`:
+  - `Branch` model: UUID public id, code (case-insensitive unique), address/contact fields, validated IANA time zone, ISO currency and country checks, soft archive.
+  - Access policy `accessible_to(user)`: Super Admin sees every active branch; other staff see none until branch assignments exist.
+  - `seed_branches` command (idempotent; `--update` to refresh) with **Gloucestershire** (GLO) and **Redhill** (RED). Both are GB, Europe/London, GBP.
+  - `GET /api/v1/admin/branches/`.
+  - `BranchScopedMixin` resolves `X-Branch-ID` into `request.branch`: missing or malformed → 400; unknown, archived or inaccessible → 404.
+- Backend `apps.dashboard`: branch-scoped `GET /api/v1/admin/dashboard/summary/` returning the branch, its local time, and metrics (null until their modules exist).
+- Admin Portal:
+  - `BranchProvider` selects a branch by default (last used per user, otherwise the first).
+  - The API client adds `X-Branch-ID` to every admin request except auth.
+  - `useBranchQuery` keys the cache per branch.
+  - `BranchSelector` appears in the sidebar card, and in the header on mobile and with the collapsed rail.
+  - The dashboard and every module page reflect the selected branch.
+  - A "No branch access" screen is shown to staff without branches.
+- Docs: [docs/architecture/branch-context.md](docs/architecture/branch-context.md). Screenshots: [docs/screenshots/branches/](docs/screenshots/branches/).
+
+**Verification (2026-11-28, Docker)**
+
+| Check | Result |
+|---|---|
+| Migration `branches.0001` | Applied |
+| `seed_branches` | 2 created; rerun → 2 unchanged; rows confirmed in PostgreSQL |
+| Live API | Branch list returns GLO and RED with GBP / Europe/London. Each summary returns its own branch. No header → 400, bad id → 400, unknown → 404, no auth → 401 |
+| Backend tests | **57 passed** (15 new) |
+| Frontend tests | **100 passed** (9 new: default selection, remembered choice, stale-choice fallback, switching refetches, module pages, keyboard, no-access, sign-out clears, header attached to admin requests but not auth) |
+| Browser (live) | 10/10 branch checks: default branch, switching updates the dashboard, the new request carries the new `X-Branch-ID`, every request carried it, choice survives reload, module pages, header selector, mobile, no overflow. Phase 2 suite still 22/22; E2E 2/2 |
+| Lint / types / build | Clean |
+
+**Fixed during verification:** on phones the branch pill squeezed the breadcrumb to a lone "›". Breadcrumbs are now hidden below 640 px, where the page title already names the page.
+
+**Pending:** branch street address, postcode, phone and email (not supplied yet); Branch Management CRUD; per-user branch assignments (Roles & Permissions).
+
+## Phase 2: Admin authentication & Admin Portal UI foundation
+
+### Delivered
+
+**Backend** (`backend/apps/accounts`)
+- Email login with lower-case normalisation, case-insensitive lookup and a DB-level case-insensitive unique constraint. Migration `accounts.0002` changes help text only.
+- Endpoints `csrf/`, `login/`, `refresh/`, `logout/`, `me/` under `/api/v1/admin/auth/`.
+- JWT strategy: the access token lives in memory; the refresh token lives in an HttpOnly, `SameSite=Strict` cookie limited to the auth path. Refresh tokens rotate and are blacklisted after use, and on logout. All three cookie endpoints enforce CSRF. Login is throttled to 5/min and refresh to 120/min. Every login failure returns the same generic message.
+- Admin policy `IsAdminPortalUser`: active + `is_staff`. Customer accounts are refused.
+- `seed_admin` management command: development only, idempotent, never silently resets a password or promotes an existing account.
+- The Phase 1 endpoints `/api/v1/auth/token/` and `/api/v1/auth/token/refresh/` were removed so that one auth strategy remains.
+
+**Admin Portal** (`admin_portal/src`)
+- Split-screen login page with React Hook Form + Zod validation, a show/hide password toggle, loading/error states and autofill attributes. The page is lazy-loaded.
+- `AuthProvider` (TanStack Query), `ProtectedRoute` and `GuestRoute`. The session is restored on reload, a 401 triggers one shared token refresh, and logout clears all cached data.
+- `AdminLayout`:
+  - collapsible desktop sidebar (icon rail with tooltips) and a mobile drawer;
+  - grouped sections with expandable submenus;
+  - breadcrumbs;
+  - profile menu showing the real name and email, with sign-out (keyboard and outside-click handling);
+  - skip link;
+  - a clearly marked "branch selector coming soon" placeholder.
+- Central typed navigation config (`config/navigation.ts`): 5 sections, 19 modules, 66 routes. Every route renders the shared placeholder page.
+- Dashboard with honest empty states (no sample data) and quick-access tiles.
+- Design tokens from the HTML prototype in `styles/index.css`. Lucide icons. Respects reduced-motion preferences.
+
+**Docs:** [docs/architecture/admin-auth.md](docs/architecture/admin-auth.md) and the README. Screenshots are in [docs/screenshots/phase-2/](docs/screenshots/phase-2/).
+
+### Verification results (2026-11-28, local Docker stack on Colima)
+
+| Check | Result |
+|---|---|
+| Docker services (db, redis, backend, celery-worker, celery-beat, admin-portal) | All running; db, redis and backend healthy |
+| Migrations | All applied (`migrate --check`); no missing migrations |
+| Django system checks | No issues |
+| `seed_admin` | Created `nalaadmin@gmail.com`; second run left it unchanged; row confirmed in PostgreSQL with a PBKDF2 hash |
+| Real auth API (curl via the Vite proxy) | No CSRF → 403. Wrong password → generic 401. Mixed-case email → 200 with HttpOnly `SameSite=Strict` cookie, no refresh token in the body. `me/` → 200 with a token, 401 without. Refresh → 200 and rotated. Old refresh token reused → 401. Logout → 204. Refresh after logout → 401. |
+| Backend tests (pytest, PostgreSQL 17) | **42 passed** |
+| Backend lint (Ruff check + format) | Clean |
+| Frontend tests (Vitest) | **91 passed** (auth flow, API-client refresh/CSRF logic, navigation, all 66 placeholder routes) |
+| Frontend type-check / ESLint / Prettier | Clean, no warnings |
+| Production build | Succeeds: main bundle 457 kB (146 kB gzip), login page split into its own 122 kB file |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| E2E smoke (`npm run test:e2e`, Playwright, live stack) | **2 passed** |
+| Browser verification (Playwright, live stack) | **22 of 22 checks passed**: login, validation, password toggle, redirect back to the requested page, session survives reload, submenus, active state, collapsed rail tooltip, profile menu, all 66 routes, sign-out, protected-route redirect, mobile drawer |
+| Responsive (no horizontal overflow) | 1920, 1440, 1280, 1024, 768 and 390 px: 0 px overflow |
+| Browser console | No errors besides the expected `401` from `refresh/` that Chrome logs on a signed-out page load |
+
+### Issues found and fixed during verification
+
+- **Refresh rate limit too tight.** At 30/min per IP it blocked rapid reloads, which matters when staff share one IP. Raised to 120/min (`ADMIN_REFRESH_THROTTLE_RATE`).
+- **Misleading error message.** A 429 during session restore showed "Can't reach the server"; the message is now neutral.
+- **Sidebar layout.** The workspace card shrank over the menu, labels wrapped during the collapse animation, and the tagline collided with the mobile close button. All fixed.
+- **Hot reload in Docker.** Vite didn't see file changes under Colima. Polling is now enabled in Docker (`VITE_USE_POLLING`).
+- **Accessibility.** The navigation landmark was missing its label (it sat on the `<aside>` instead of the `<nav>`), and the closed mobile drawer's links were still reachable by keyboard. Both fixed.
+
+### Known limitations / pending
+
+- Not built yet (by design): roles & permissions, menu filtering by permission, branch selector and branch scoping, and every business module (all are placeholders).
+- No forgot-password, remember-me, profile editing, password change or MFA.
+- An access token stays valid for up to 15 minutes after logout. The refresh token is revoked immediately.
+- The E2E smoke test needs a running, seeded stack and isn't in CI yet.
+- The accessibility work follows WCAG 2.2 AA practices (labels, focus states, landmarks, keyboard support, contrast-adjusted muted text), but no formal audit with assistive technology has been done.
+
+### Local environment notes
+
+- Docker runs through **Colima** (installed via Homebrew): `colima start` before `docker compose up`, `colima stop` to free resources.
+- `~/.docker/config.json` points the Docker CLI at Homebrew's `compose` and `buildx` plugins.
+- `.env` was generated with random secrets and is git-ignored.

@@ -1,0 +1,353 @@
+/**
+ * Central navigation configuration: the single source for the sidebar, routes,
+ * breadcrumbs, placeholder pages and dashboard quick links.
+ *
+ * Reconciled from the admin prototype (my docs/rms_admin_panel.html), the V2 functional
+ * spec and the Phase 2 brief. Differences from the brief are listed in
+ * docs/architecture/admin-auth.md ("Navigation decisions").
+ *
+ * `permission` is reserved for the roles & permissions phase; it is not evaluated yet,
+ * so every item is visible to every Admin Portal user.
+ */
+import {
+  Armchair,
+  Boxes,
+  CalendarDays,
+  ChartColumn,
+  ChefHat,
+  Contact,
+  LayoutDashboard,
+  Megaphone,
+  Recycle,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Truck,
+  UserRound,
+  UtensilsCrossed,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface NavChild {
+  id: string;
+  label: string;
+  path: string;
+}
+
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  path: string;
+  description: string;
+  children?: NavChild[];
+  /** Future RBAC hook; not evaluated in this phase. */
+  permission?: string;
+}
+
+export interface NavSection {
+  id: string;
+  label: string;
+  order: number;
+  items: NavItem[];
+}
+
+function children(base: string, entries: [id: string, label: string][]): NavChild[] {
+  return entries.map(([id, label]) => ({ id, label, path: `${base}/${id}` }));
+}
+
+const sections: NavSection[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    order: 1,
+    items: [
+      {
+        id: "dashboard",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        path: "/",
+        description: "What is happening across your restaurant business today.",
+      },
+    ],
+  },
+  {
+    id: "operations",
+    label: "Restaurant Operations",
+    order: 2,
+    items: [
+      {
+        id: "orders",
+        label: "Order Management",
+        icon: ShoppingBag,
+        path: "/orders",
+        description: "Monitor incoming orders, fulfilment progress and customer requests.",
+        children: children("/orders", [
+          ["all", "All Orders"],
+          ["online", "Online Orders"],
+          ["dine-in", "Dine-in Orders"],
+          ["cancelled", "Cancelled Orders"],
+        ]),
+      },
+      {
+        id: "kds",
+        label: "Kitchen Display",
+        icon: ChefHat,
+        path: "/kds",
+        description: "Live kitchen queue for accepted orders and preparation status.",
+        children: children("/kds", [
+          ["queue", "Kitchen Queue"],
+          ["preparing", "Preparing Orders"],
+          ["ready", "Ready Orders"],
+        ]),
+      },
+      {
+        id: "reservations",
+        label: "Dining & Reservations",
+        icon: CalendarDays,
+        path: "/reservations",
+        description: "Table reservations, guest requests, walk-ins and phone-booked groups.",
+        children: children("/reservations", [
+          ["all", "All Reservations"],
+          ["today", "Today's Bookings"],
+          ["timeline", "Reservation Timeline"],
+          ["pending", "Pending Approval"],
+          ["walk-in", "Walk-in & Phone"],
+        ]),
+      },
+      {
+        id: "tables",
+        label: "Table Management",
+        icon: Armchair,
+        path: "/tables",
+        description:
+          "Tables, seating areas, combinations, blocks, weekly schedule, calendar overrides and booking rules.",
+        children: children("/tables", [
+          ["all", "Tables"],
+          ["floor-plan", "Floor Plan"],
+          ["seating-areas", "Seating Areas"],
+          ["combinations", "Combinations"],
+          ["blocks", "Blocks & Maintenance"],
+          ["weekly-schedule", "Weekly Schedule"],
+          ["calendar", "Calendar & Overrides"],
+          ["booking-rules", "Booking Rules"],
+          ["booking-settings", "Booking Settings"],
+          ["time-slots", "Slot Occupancy"],
+          ["qr-codes", "QR Code Management"],
+        ]),
+      },
+      {
+        id: "delivery",
+        label: "Delivery Management",
+        icon: Truck,
+        path: "/delivery",
+        description: "Assign drivers and monitor active delivery jobs.",
+        children: children("/delivery", [
+          ["orders", "Delivery Orders"],
+          ["drivers", "Driver Management"],
+          ["assignments", "Driver Assignments"],
+        ]),
+      },
+    ],
+  },
+  {
+    id: "management",
+    label: "Restaurant Management",
+    order: 3,
+    items: [
+      {
+        id: "branches",
+        label: "Branch Management",
+        icon: Store,
+        path: "/branches",
+        description: "Restaurant locations, branch configuration and operating hours.",
+        children: children("/branches", [
+          ["all", "All Branches"],
+          ["settings", "Branch Settings"],
+        ]),
+      },
+      {
+        id: "menu",
+        label: "Menu Management",
+        icon: UtensilsCrossed,
+        path: "/menu",
+        description: "Food categories, products, modifiers and branch-wise pricing.",
+        children: children("/menu", [
+          ["categories", "Categories"],
+          ["products", "Products"],
+          ["modifiers", "Add-ons & Modifiers"],
+          ["branch-pricing", "Branch Pricing"],
+          ["availability", "Product Availability"],
+        ]),
+      },
+      {
+        id: "inventory",
+        label: "Inventory & Stock",
+        icon: Boxes,
+        path: "/inventory",
+        description: "Stock levels, purchasing, suppliers and stock movements.",
+        children: children("/inventory", [
+          ["items", "Inventory Items"],
+          ["stock-in", "Stock In"],
+          ["stock-out", "Stock Out"],
+          ["suppliers", "Suppliers"],
+          ["purchase-orders", "Purchase Orders"],
+          ["transfers", "Stock Transfers"],
+          ["batches", "Batch Management"],
+        ]),
+      },
+      {
+        id: "wastage",
+        label: "Expiry & Wastage",
+        icon: Recycle,
+        path: "/wastage",
+        description: "Expiry alerts, stocktakes and wastage logging.",
+        children: children("/wastage", [
+          ["expiry-alerts", "Expiry Alerts"],
+          ["stocktake", "Stocktake"],
+          ["logs", "Wastage Logs"],
+        ]),
+      },
+      {
+        id: "employees",
+        label: "Employee Management",
+        icon: UserRound,
+        path: "/employees",
+        description: "Staff profiles, shifts and attendance.",
+        children: children("/employees", [
+          ["all", "Employees"],
+          ["shifts", "Shift Scheduling"],
+          ["attendance", "Attendance"],
+        ]),
+      },
+      {
+        id: "customers",
+        label: "Customers & Feedback",
+        icon: Contact,
+        path: "/customers",
+        description: "Customer profiles, visit history, ratings and feedback.",
+        children: children("/customers", [
+          ["all", "Customers"],
+          ["guest-history", "Guest History"],
+          ["feedback", "Reviews & Feedback"],
+        ]),
+      },
+    ],
+  },
+  {
+    id: "business",
+    label: "Business Management",
+    order: 4,
+    items: [
+      {
+        id: "finance",
+        label: "Financial Management",
+        icon: Wallet,
+        path: "/finance",
+        description: "Transactions, refunds, expenses and financial ledger entries.",
+        children: children("/finance", [
+          ["transactions", "Transactions"],
+          ["refunds", "Refunds"],
+          ["expenses", "Expenses"],
+          ["ledger", "Financial Ledger"],
+        ]),
+      },
+      {
+        id: "reports",
+        label: "Reports & Analytics",
+        icon: ChartColumn,
+        path: "/reports",
+        description: "Business performance across sales, operations and inventory.",
+        children: children("/reports", [
+          ["sales", "Sales Reports"],
+          ["orders", "Order Reports"],
+          ["reservations", "Reservation Reports"],
+          ["branches", "Branch Performance"],
+          ["inventory", "Inventory Reports"],
+          ["wastage", "Wastage Reports"],
+          ["financial", "Financial Reports"],
+        ]),
+      },
+      {
+        id: "marketing",
+        label: "Marketing & Promotions",
+        icon: Megaphone,
+        path: "/marketing",
+        description: "Campaigns, discount codes, banners and customer offers.",
+        children: children("/marketing", [
+          ["offers", "Offers"],
+          ["coupons", "Coupons"],
+          ["banners", "Promotional Banners"],
+        ]),
+      },
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administration",
+    order: 5,
+    items: [
+      {
+        id: "users",
+        label: "Users & Permissions",
+        icon: ShieldCheck,
+        path: "/users",
+        description: "Portal access with role-based permissions and branch assignments.",
+        children: children("/users", [
+          ["admins", "Admin Users"],
+          ["roles", "Roles"],
+          ["permissions", "Permissions"],
+        ]),
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        icon: Settings,
+        path: "/settings",
+        description: "Business rules, integrations, notifications and branch defaults.",
+        children: children("/settings", [
+          ["general", "General Settings"],
+          ["business", "Business Configuration"],
+          ["notifications", "Notification Settings"],
+          ["integrations", "Integrations"],
+        ]),
+      },
+      {
+        id: "audit-logs",
+        label: "Audit Logs",
+        icon: ScrollText,
+        path: "/audit-logs",
+        description: "Administrative actions and security-related activity.",
+      },
+    ],
+  },
+];
+
+export const navSections: readonly NavSection[] = [...sections].sort((a, b) => a.order - b.order);
+
+export interface NavTrail {
+  section: NavSection;
+  item: NavItem;
+  child?: NavChild;
+}
+
+/** Resolves the section / module / page for a pathname (used by breadcrumbs). */
+export function findNavTrail(pathname: string): NavTrail | undefined {
+  const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  for (const section of navSections) {
+    for (const item of section.items) {
+      const child = item.children?.find((c) => c.path === normalised);
+      if (child) return { section, item, child };
+      if (item.path === normalised) return { section, item };
+    }
+  }
+  return undefined;
+}
+
+export function isPathInItem(pathname: string, item: NavItem): boolean {
+  if (item.path === "/") return pathname === "/";
+  return pathname === item.path || pathname.startsWith(`${item.path}/`);
+}
