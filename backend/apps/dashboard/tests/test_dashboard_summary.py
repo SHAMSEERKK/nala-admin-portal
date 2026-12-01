@@ -35,8 +35,9 @@ def test_summary_returns_data_for_the_selected_branch(admin_client, branches):
     assert red.json()["branch"]["name"] == "Redhill"
     assert glo.json()["branch"]["name"] == "Gloucestershire"
     assert red.json()["metrics"] == {
-        "revenue_today": None,
-        "orders_today": None,
+        # online orders are live now: no orders yet today
+        "revenue_today": "0.00",
+        "orders_today": 0,
         "active_reservations": 0,
         "inventory_alerts": None,
     }

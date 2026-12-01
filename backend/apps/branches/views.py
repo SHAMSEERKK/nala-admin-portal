@@ -23,6 +23,11 @@ class AccessibleBranchListView(APIView):
         return Response(BranchSerializer(branches, many=True).data)
 
 
+@extend_schema(
+    tags=["admin-branches"],
+    request=BranchProfileSerializer,
+    responses=BranchProfileSerializer,
+)
 class BranchProfileView(BranchScopedMixin, APIView):
     """GET / PATCH the selected branch's contact profile (X-Branch-ID): phone, email, address
     and website. Shown on the customer website; every change is audited."""

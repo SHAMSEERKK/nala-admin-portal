@@ -223,6 +223,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
+    # Only the serializer-documented APIs are published (see apps.core.schema).
+    "PREPROCESSING_HOOKS": ["apps.core.schema.documented_endpoints_only"],
 }
 
 # ---------------------------------------------------------------------------
