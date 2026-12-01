@@ -5,7 +5,7 @@
 
 Everything goes through the real services, so the ledger, valuations and reports are
 consistent. Each branch gets a mix worth looking at: batches expiring soon, an expired
-batch awaiting its waste review, low and out-of-stock items, past usage and waste.
+batch written off automatically as waste, low and out-of-stock items, past usage and waste.
 Idempotent: the catalogue is matched by name and branches that already hold stock are
 skipped unless --reset is given.
 """
@@ -202,7 +202,7 @@ class Command(BaseCommand):
         # Double cream ends up low; king prawns run out.
         receive("Double cream", 6, ago=3)
         receive("King prawns", 3, ago=1)
-        # Spinach expired yesterday with stock left: awaiting its waste review.
+        # Spinach expired yesterday: what was left is written off automatically as waste.
         spinach = receive("Spinach", 4, ago=1)
         stock.update_batch(branch, None, spinach, received_on=today - timedelta(days=4))
 

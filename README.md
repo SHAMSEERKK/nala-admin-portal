@@ -42,40 +42,36 @@ docker compose up --build
 
 Migrations run automatically when the `backend` container starts. Celery workers never run them.
 
-### Sign in to the admin portal (development)
+### Seed data (development)
 
-Create the development Super Admin once the stack is up:
-
-```sh
-docker compose exec backend python manage.py seed_admin
-```
-
-Create the restaurant branches (Gloucestershire, Redhill):
+Run these once the stack is up, in this order. Every seeder is **idempotent** (safe to run again; existing data is skipped):
 
 ```sh
-docker compose exec backend python manage.py seed_branches          # idempotent
-docker compose exec backend python manage.py seed_branches --update # refresh seeded fields
+docker compose exec backend python manage.py seed_admin       # 1. Super Admin login
+docker compose exec backend python manage.py seed_branches    # 2. Branches (required by the rest)
+docker compose exec backend python manage.py seed_menu        # 3. Menu (needed for online orders)
+docker compose exec backend python manage.py seed_dining --with-reservations   # 4. Tables, hours, sample bookings
+docker compose exec backend python manage.py seed_inventory   # 5. Inventory catalogue and stock
 ```
 
-Optional development dining data (sections, tables, combinations, opening hours, sample bookings):
+| # | Command | What it creates | Options | Production |
+|---|---|---|---|---|
+| 1 | `seed_admin` | The development Super Admin, **nalaadmin@gmail.com** / **123** (from `DEV_ADMIN_*` in `.env`) | `--email`, `--name`, `--password`, `--reset-password` | Refused |
+| 2 | `seed_branches` | Branches **Gloucestershire** (GLO) and **Redhill** (RED): GB, Europe/London, GBP | `--update` overwrites seeded fields on existing branches | Allowed (reference data) |
+| 3 | `seed_menu` | The NALA menu in every branch: 15 courses, 100 dishes, prices, Veg/Vegan marks, chillies and options | `--branch RED` (one branch), `--reset` (wipe the branch's menu first) | Allowed; `--reset` refused |
+| 4 | `seed_dining` | Seating areas, tables, combinations and opening hours per branch | `--with-reservations` (sample bookings for today and tomorrow), `--reset` | Refused |
+| 5 | `seed_inventory` | Inventory categories, suppliers, 18 items with reorder levels, and stock per branch: batches expiring soon, an expired batch written off as waste, low and out-of-stock items, past usage and waste | `--reset` (wipe the branches' stock first) | Refused |
 
-```sh
-docker compose exec backend python manage.py seed_dining --with-reservations
-```
+Other commands:
 
-Optional development inventory data (catalogue, suppliers, stock, usage and waste):
+| Command | Purpose |
+|---|---|
+| `expire_inventory` | Write off expired stock as waste now (Celery beat normally does this every 15 minutes) |
+| `createsuperuser` | Create a real (non-development) admin |
 
-```sh
-docker compose exec backend python manage.py seed_inventory
-```
-
-Then open http://localhost:5173 and sign in with **nalaadmin@gmail.com** / **123**. These defaults come from `DEV_ADMIN_*` in `.env`.
-
-The command is idempotent and never resets an existing password unless you pass `--reset-password`. It refuses to run in production. The weak password is for local testing only.
+Then open http://localhost:5173 and sign in with **nalaadmin@gmail.com** / **123**. `seed_admin` never resets an existing password unless you pass `--reset-password`. The weak password is for local testing only.
 
 Admin auth endpoints live under `/api/v1/admin/auth/` (`csrf/`, `login/`, `refresh/`, `logout/`, `me/`). The access token is held in memory and the refresh token in an HttpOnly cookie. Details: [docs/architecture/admin-auth.md](docs/architecture/admin-auth.md).
-
-To create a real (non-development) admin, use `docker compose exec backend python manage.py createsuperuser`.
 
 ## Run without Docker
 
