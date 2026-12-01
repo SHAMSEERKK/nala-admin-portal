@@ -1,0 +1,916 @@
+[
+ {
+  "id": "pre-starters",
+  "name": "Pre-Starters",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Assorted Pappadom Basket",
+    "description": "With mango, tamarind and mint chutneys.",
+    "diet": "veg",
+    "spice": 0,
+    "price": 3.99,
+    "choices": []
+   },
+   {
+    "name": "Peanut Masala",
+    "description": "Roasted peanuts with fresh tomato, red onion, coriander and lime juice.",
+    "diet": "vegan",
+    "spice": 0,
+    "price": 4.99,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "appetisers",
+  "name": "Appetisers",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Jhinga Til-Tala",
+    "description": "Jumbo king prawns marinated in a zingy ginger-garlic batter and crusted in toasted sesame seeds.",
+    "diet": "",
+    "spice": 2,
+    "price": 11,
+    "choices": []
+   },
+   {
+    "name": "Tofu Tawa Fry",
+    "description": "Spiced, pan-seared tofu with onion, tomato, ginger and curry leaves.",
+    "diet": "vegan",
+    "spice": 2,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Hara Bhara Kebab",
+    "description": "A crisp patty of green peas, potato and spinach, with green and tamarind chutneys.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 8,
+    "choices": []
+   },
+   {
+    "name": "Samosa Chana Chaat",
+    "description": "Crushed samosa and chickpea curry with mint chutney, sweet yoghurt and tamarind chutney, topped with pomegranate, onion, tomato and sev.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 7.5,
+    "choices": []
+   },
+   {
+    "name": "Avocado Chaat",
+    "description": "Ripe avocado folded with potato, tamarind and green chutney, finished with lime juice.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 8,
+    "choices": []
+   },
+   {
+    "name": "Onion Chilli Bhaji",
+    "description": "Spiced gram flour fritters.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 6.5,
+    "choices": []
+   },
+   {
+    "name": "Crispy Calamari",
+    "description": "Tender squid rings, spiced, lightly dusted in flour and deep-fried.",
+    "diet": "",
+    "spice": 1,
+    "price": 11,
+    "choices": []
+   },
+   {
+    "name": "NALA’s 65",
+    "description": "Crispy chicken breast with gunpowder spice and a tomato-garlic chutney.",
+    "diet": "",
+    "spice": 2,
+    "price": 8.5,
+    "choices": []
+   },
+   {
+    "name": "Red Mist Gobi",
+    "description": "Crispy cauliflower florets with gunpowder spice and a tomato-garlic chutney.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 7.5,
+    "choices": []
+   },
+   {
+    "name": "Devil Chicken",
+    "description": "Marinated, deep-fried chicken breast and bell peppers tossed in a tangy, spicy sauce.",
+    "diet": "",
+    "spice": 2,
+    "price": 9.5,
+    "choices": []
+   },
+   {
+    "name": "Devil Cauliflower",
+    "description": "Cauliflower florets and bell peppers tossed in a tangy, spicy sauce.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 8.5,
+    "choices": []
+   },
+   {
+    "name": "Chicken Lollipop",
+    "description": "Marinated, deep-fried chicken wings with Schezwan chutney.",
+    "diet": "",
+    "spice": 1,
+    "price": 11,
+    "choices": []
+   },
+   {
+    "name": "Double Omelette",
+    "description": "",
+    "diet": "",
+    "spice": 1,
+    "price": 4,
+    "choices": []
+   },
+   {
+    "name": "Pazhampori Beef",
+    "description": "Banana fritters with beef tawa roast.",
+    "diet": "",
+    "spice": 2,
+    "price": 9.5,
+    "choices": []
+   },
+   {
+    "name": "Pani Puri",
+    "description": "Crisp hollow puris filled with chickpea, potato, onion and coriander, with a tangy, spicy sauce.",
+    "diet": "vegan",
+    "spice": 2,
+    "price": 7,
+    "choices": []
+   },
+   {
+    "name": "Dahi Sev Puri",
+    "description": "Crisp hollow puris with sweet yoghurt, mint and tamarind chutney.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 7,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "tandoori",
+  "name": "Tandoori",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Tandoori Jhinga",
+    "description": "King prawns with mustard oil, coriander and Kashmiri chilli.",
+    "diet": "",
+    "spice": 2,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "The Classic Chicken Tikka",
+    "description": "Tender boneless chicken marinated in natural yoghurt and Kashmiri chillies.",
+    "diet": "",
+    "spice": 2,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Sheek Kabab",
+    "description": "Minced lamb marinated with ginger, garlic, mint, coriander and green chillies.",
+    "diet": "",
+    "spice": 2,
+    "price": 10,
+    "choices": []
+   },
+   {
+    "name": "Murg Malai Tikka",
+    "description": "Chicken marinated in cream, green cardamom and white spices, grilled in the clay oven.",
+    "diet": "",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Murg Hariyali Tikka",
+    "description": "Chicken breast marinated in fresh green spices and hung yoghurt, grilled in the clay oven.",
+    "diet": "",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Achari Paneer Tikka",
+    "description": "Indian cottage cheese with pickle-flavoured bell pepper and onion, served with mint chutney.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 8.5,
+    "choices": []
+   },
+   {
+    "name": "Non-Veg Platter",
+    "description": "Chicken tikka, murg hariyali tikka, murg malai tikka and sheek kabab.",
+    "diet": "",
+    "spice": 2,
+    "price": 18,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "seafood",
+  "name": "Seafood Curries & Fry",
+  "short": "Seafood",
+  "dishes": [
+   {
+    "name": "Kerala Style Scallops Curry",
+    "description": "Scallops cooked in coconut milk with onion, tomato, Malabar tamarind and curry leaves.",
+    "diet": "",
+    "spice": 2,
+    "price": 18,
+    "choices": []
+   },
+   {
+    "name": "Jhinga Masala",
+    "description": "Fresh Indian Ocean prawns cooked with tomato, lime leaves, garlic, turmeric, ginger, lemon juice, coconut milk and Kashmiri chilli.",
+    "diet": "",
+    "spice": 2,
+    "price": 15,
+    "choices": []
+   },
+   {
+    "name": "Malabar King Fish Curry",
+    "description": "King fish simmered with Malabar tamarind, Kashmiri chilli, coriander, turmeric, curry leaves, tomato and coconut milk.",
+    "diet": "",
+    "spice": 2,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Malabar Sea Bass Fillet Curry",
+    "description": "Sea bass fillet simmered with Malabar tamarind, Kashmiri chilli, coriander, turmeric, curry leaves, tomato and coconut milk.",
+    "diet": "",
+    "spice": 2,
+    "price": 12,
+    "choices": []
+   },
+   {
+    "name": "King Fish Fry",
+    "description": "",
+    "diet": "",
+    "spice": 2,
+    "price": 11,
+    "choices": []
+   },
+   {
+    "name": "Sea Bass Fillet Fry",
+    "description": "",
+    "diet": "",
+    "spice": 2,
+    "price": 9.5,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "chicken",
+  "name": "Chicken Curry",
+  "short": "Chicken",
+  "dishes": [
+   {
+    "name": "NALA Special Chicken Roast",
+    "description": "Bold, spicy flavours and a rich, aromatic masala on semi-dry, bone-in chicken, slow-roasted.",
+    "diet": "",
+    "spice": 2,
+    "price": 14,
+    "choices": []
+   },
+   {
+    "name": "Angamaly Chicken Curry",
+    "description": "Kerala-style chicken curry in coconut milk, tempered with whole red chilli, curry leaves and ginger.",
+    "diet": "",
+    "spice": 2,
+    "price": 12,
+    "choices": []
+   },
+   {
+    "name": "Chicken Lababdar",
+    "description": "Tender chicken simmered in a luscious tomato gravy with butter, cream and kasuri methi.",
+    "diet": "",
+    "spice": 1,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Butter Chicken Masala",
+    "description": "Marinated boneless chicken thighs, oven-roasted, in a creamy buttered tomato gravy.",
+    "diet": "",
+    "spice": 1,
+    "price": 14,
+    "choices": []
+   },
+   {
+    "name": "Kadai Chicken",
+    "description": "With roasted peppers, crushed coriander, cumin, chilli and tomato.",
+    "diet": "",
+    "spice": 2,
+    "price": 12,
+    "choices": []
+   },
+   {
+    "name": "Chicken Korma",
+    "description": "Chicken tikka with cashew nuts and cardamom.",
+    "diet": "",
+    "spice": 1,
+    "price": 12,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "lamb",
+  "name": "Lamb Curry",
+  "short": "Lamb",
+  "dishes": [
+   {
+    "name": "Kerala Style Lamb Curry (Boneless)",
+    "description": "A rich, aromatic and spicy curry of tender lamb, slowly cooked in a blend of traditional Kerala spices.",
+    "diet": "",
+    "spice": 2,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Saag Gosht",
+    "description": "Boneless lamb curry with spinach.",
+    "diet": "",
+    "spice": 1,
+    "price": 14,
+    "choices": []
+   },
+   {
+    "name": "Kadai Lamb",
+    "description": "With roasted peppers, crushed coriander, cumin, chilli and tomato.",
+    "diet": "",
+    "spice": 2,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Lamb Tawa Fry",
+    "description": "Pan-fried lamb with onion, green chilli and curry leaves.",
+    "diet": "",
+    "spice": 2,
+    "price": 12,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "beef",
+  "name": "Beef Curry",
+  "short": "Beef",
+  "dishes": [
+   {
+    "name": "Beef Tawa Roast",
+    "description": "Slow-cooked tender beef with curry leaves, green chilli, ginger and NALA’s special coconut paste.",
+    "diet": "",
+    "spice": 2,
+    "price": 11,
+    "choices": []
+   },
+   {
+    "name": "Nadan Pothu Fry",
+    "description": "Pan-fried beef with green chilli, onion and curry leaves.",
+    "diet": "",
+    "spice": 2,
+    "price": 10,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "vegetarian",
+  "name": "Vegetarian",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Dal Makhani",
+    "description": "Black lentils simmered with house spices and cream.",
+    "diet": "",
+    "spice": 1,
+    "price": 7.5,
+    "choices": []
+   },
+   {
+    "name": "Tadka Dal",
+    "description": "India’s most famous lentils, slow-cooked and finished with garlic and fresh coriander.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 6,
+    "choices": []
+   },
+   {
+    "name": "Masala Dosa",
+    "description": "A crisp sour pancake rolled around a potato and onion filling, served with sambar and chutney.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 10,
+    "choices": []
+   },
+   {
+    "name": "Ghee Roast",
+    "description": "A crisp dosa sprinkled with ghee.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "NALA Special Kids’ Dosa (Chocolate)",
+    "description": "",
+    "diet": "vegan",
+    "spice": 0,
+    "price": 7.99,
+    "choices": []
+   },
+   {
+    "name": "Paneer Butter Masala",
+    "description": "Slightly smoked Indian cheese cooked in a caramelised onion and Bombay-style tomato sauce.",
+    "diet": "",
+    "spice": 1,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Chana Masala",
+    "description": "Chickpea curry with tomato, ginger, garlic, cardamom, cinnamon and coriander.",
+    "diet": "",
+    "spice": 1,
+    "price": 9.5,
+    "choices": []
+   },
+   {
+    "name": "Kadala Curry",
+    "description": "Black chickpea curry with coconut.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Ennai Kathrikai",
+    "description": "Brinjal with peanut, sesame and coconut.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Mushroom Green Peas Masala",
+    "description": "Mushroom and green peas in a rich, creamy tomato sauce.",
+    "diet": "",
+    "spice": 1,
+    "price": 10,
+    "choices": []
+   },
+   {
+    "name": "Angamaly Mango Curry",
+    "description": "Raw mango in a rich, creamy coconut milk gravy with ginger, green chilli and curry leaves.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 12,
+    "choices": []
+   },
+   {
+    "name": "Saag Aloo",
+    "description": "Fresh spinach and potatoes cooked with onion, garlic and house spices.",
+    "diet": "vegan",
+    "spice": 1,
+    "price": 6,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "biryanis",
+  "name": "Chef’s Special Biryanis & Rice Dishes",
+  "short": "Biryanis",
+  "dishes": [
+   {
+    "name": "King Prawn Biryani",
+    "description": "King prawns and basmati rice cooked together, served with raita, pickle and pappadoms.",
+    "diet": "",
+    "spice": 1,
+    "price": 18,
+    "choices": []
+   },
+   {
+    "name": "Chicken Biryani",
+    "description": "Fragrant basmati rice dum-cooked with bone-in chicken, served with raita, pickle and pappadoms.",
+    "diet": "",
+    "spice": 1,
+    "price": 13,
+    "choices": []
+   },
+   {
+    "name": "Lamb Biryani",
+    "description": "Boneless lamb cooked with fragrant basmati rice, served with raita, pickle and pappadoms.",
+    "diet": "",
+    "spice": 1,
+    "price": 14,
+    "choices": []
+   },
+   {
+    "name": "Vegetable Biryani",
+    "description": "Vegetables, potatoes and basmati rice cooked together, served with raita, pickle and pappadoms.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 10,
+    "choices": []
+   },
+   {
+    "name": "Kappa Biryani (Beef)",
+    "description": "Made without rice.",
+    "diet": "",
+    "spice": 1,
+    "price": 10.5,
+    "choices": []
+   },
+   {
+    "name": "Kappa Biryani (Mutton)",
+    "description": "Made without rice.",
+    "diet": "",
+    "spice": 2,
+    "price": 11.5,
+    "choices": []
+   },
+   {
+    "name": "NALA Special Thalassery Biryani",
+    "description": "A flavourful Malabar biryani of short-grain jeerakasala rice and a delicate spice blend, served with a boiled egg, raita, pickle and pappadoms.",
+    "diet": "",
+    "spice": 2,
+    "price": null,
+    "choices": [
+     {
+      "choice": "Chicken",
+      "price": 13
+     },
+     {
+      "choice": "Mutton",
+      "price": 14
+     }
+    ]
+   },
+   {
+    "name": "NALA Special Chicken Tikka Biryani (Boneless)",
+    "description": "A chef’s special of tandoori chicken tikka and a fragrant, spice-infused biryani.",
+    "diet": "",
+    "spice": 1,
+    "price": 14,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "pub-classics",
+  "name": "The Pub Classic, Reimagined",
+  "short": "Pub Classics",
+  "dishes": [
+   {
+    "name": "NALA Tandoori Chicken Burger",
+    "description": "Chicken thighs marinated overnight and cooked in the tandoor, stacked with pickled onion, spicy mayo and NALA’s special mint sauce, with gunpowder chips.",
+    "diet": "",
+    "spice": 2,
+    "price": 16.5,
+    "choices": []
+   },
+   {
+    "name": "Samosa Chaat Sliders",
+    "description": "Brioche buns stuffed with a crushed potato samosa, topped with sweet yoghurt, tamarind chutney and fine sev.",
+    "diet": "veg",
+    "spice": 1,
+    "price": 7.5,
+    "choices": []
+   },
+   {
+    "name": "Gunpowder Triple Cooked Chips",
+    "description": "",
+    "diet": "veg",
+    "spice": 1,
+    "price": 4.5,
+    "choices": []
+   },
+   {
+    "name": "Chicken Nuggets and Chips",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 5.5,
+    "choices": []
+   },
+   {
+    "name": "Cheese-Chilli Garlic Naan",
+    "description": "",
+    "diet": "veg",
+    "spice": 1,
+    "price": 4,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "indo-chinese",
+  "name": "Indo-Chinese",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Tandoori Chicken Fried Rice",
+    "description": "",
+    "diet": "",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Fried Rice",
+    "description": "Vegetable, egg or chicken.",
+    "diet": "",
+    "spice": 1,
+    "price": 8,
+    "choices": []
+   },
+   {
+    "name": "Noodles",
+    "description": "Vegetable, egg or chicken.",
+    "diet": "",
+    "spice": 1,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Chilli Paneer",
+    "description": "",
+    "diet": "",
+    "spice": 2,
+    "price": 9,
+    "choices": []
+   },
+   {
+    "name": "Chilli Chicken",
+    "description": "",
+    "diet": "",
+    "spice": 2,
+    "price": 9.5,
+    "choices": []
+   },
+   {
+    "name": "Gobi Manchurian",
+    "description": "",
+    "diet": "",
+    "spice": 1,
+    "price": 8,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "rice",
+  "name": "Rice",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Vegetable Pulao Rice",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 4.5,
+    "choices": []
+   },
+   {
+    "name": "Mushroom Rice",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 5,
+    "choices": []
+   },
+   {
+    "name": "Ghee Rice",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 6,
+    "choices": []
+   },
+   {
+    "name": "Matta Rice",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   },
+   {
+    "name": "Steamed Basmati Rice",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "breads",
+  "name": "Breads",
+  "short": "",
+  "dishes": [
+   {
+    "name": "Plain Naan",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3,
+    "choices": []
+   },
+   {
+    "name": "Butter Naan",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   },
+   {
+    "name": "Peshwari Naan",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 4.5,
+    "choices": []
+   },
+   {
+    "name": "Garlic and Coriander Naan",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   },
+   {
+    "name": "Kerala Parotta",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.5,
+    "choices": []
+   },
+   {
+    "name": "Kerala Style Appam (Hopper)",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3,
+    "choices": []
+   },
+   {
+    "name": "Kallappam",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.5,
+    "choices": []
+   },
+   {
+    "name": "Egg Kallappam",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "desserts",
+  "name": "Desserts",
+  "short": "",
+  "dishes": [
+   {
+    "name": "NALA Special Mango Panna Cotta",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 7,
+    "choices": []
+   },
+   {
+    "name": "Gulab Jamun with Vanilla Ice Cream",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 7,
+    "choices": []
+   },
+   {
+    "name": "Chocolate Brownie with Vanilla Ice Cream",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 7.5,
+    "choices": []
+   },
+   {
+    "name": "Choice of Ice Cream",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 5,
+    "choices": []
+   }
+  ]
+ },
+ {
+  "id": "hot-drinks",
+  "name": "Tea, Coffee & Hot Chocolate",
+  "short": "Hot Drinks",
+  "dishes": [
+   {
+    "name": "Flat White",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.5,
+    "choices": []
+   },
+   {
+    "name": "Cappuccino",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.4,
+    "choices": []
+   },
+   {
+    "name": "Latte",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.3,
+    "choices": []
+   },
+   {
+    "name": "Latte Macchiato",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.9,
+    "choices": []
+   },
+   {
+    "name": "Espresso",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.8,
+    "choices": []
+   },
+   {
+    "name": "Black Coffee",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2,
+    "choices": []
+   },
+   {
+    "name": "White Coffee",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.2,
+    "choices": []
+   },
+   {
+    "name": "Americano",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 2.8,
+    "choices": []
+   },
+   {
+    "name": "Iced Coffee",
+    "description": "",
+    "diet": "",
+    "spice": 0,
+    "price": 3.5,
+    "choices": []
+   }
+  ]
+ }
+]

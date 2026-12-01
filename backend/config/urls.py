@@ -1,10 +1,12 @@
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.core.views import HealthView
 from apps.dining.api.urls import public_urlpatterns as dining_public
+from apps.orders.api.urls import public_urlpatterns as orders_public
 
 # API layout:
 #   /api/v1/admin/...   Admin Portal (staff only; see apps.accounts.permissions)
@@ -15,11 +17,14 @@ admin_api_v1 = [
     # Branch-scoped endpoints (require X-Branch-ID; see apps.branches.context):
     path("dashboard/", include("apps.dashboard.urls")),
     path("dining/", include("apps.dining.api.urls")),
+    path("menu/", include("apps.menu.api.urls")),
+    path("orders/", include("apps.orders.api.urls")),
     path("inventory/", include("apps.inventory.api.urls")),
 ]
 
 public_api_v1 = [
     path("", include((dining_public, "public-dining"))),
+    path("", include((orders_public, "public-orders"))),
 ]
 
 urlpatterns = [
@@ -30,3 +35,10 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path(f"{settings.DJANGO_ADMIN_URL}", admin.site.urls),
 ]
+
+# Uploaded menu photos. Served by Django in development only; in production put MEDIA_ROOT
+# behind the web server or object storage (S3 etc.).
+if settings.DEBUG:
+    urlpatterns += [
+        re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    ]

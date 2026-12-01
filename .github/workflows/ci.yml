@@ -63,6 +63,8 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod
           DJANGO_ALLOWED_HOSTS: ci.example.com
+          # production requires an https customer site (order tracking links)
+          CUSTOMER_SITE_URL: https://ci.example.com
         run: |
           DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')" \
             uv run python manage.py check --deploy --fail-level WARNING

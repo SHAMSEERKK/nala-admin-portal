@@ -372,6 +372,7 @@ def test_public_booking_flow(frozen, api_client, setup_branch):
     )
     assert hold.status_code == 201
     body = hold.json()
+    # The backend picked the table; the guest never sees it.
     assert "tables" not in body
 
     confirm = api_client.post(
@@ -387,7 +388,8 @@ def test_public_booking_flow(frozen, api_client, setup_branch):
     assert confirm.status_code == 200
     result = confirm.json()
     assert result["status"] == "confirmed" and result["reference"].startswith("R-")
-    assert "tables" not in result and "internal_notes" not in result
+    assert "tables" not in result
+    assert "internal_notes" not in result and "combination" not in result
 
 
 def test_public_booking_validation(frozen, api_client, setup_branch):
@@ -449,3 +451,18 @@ def test_unique_table_code_ignores_archived(frozen, admin, setup_branch):
     admin.post(f"{BASE}/tables/{t3.public_id}/archive/")
     assert new_table(admin, setup_branch["section"], code="T3").status_code == 201
     assert RestaurantTable.objects.filter(code="T3").count() == 2
+
+
+def test_public_api_accepts_idempotency_key_from_the_customer_website(api_client, settings, db):
+    # The website runs on another origin; its browser must be allowed to send the key the
+    # hold endpoint asks for, or no cross-origin booking could ever be made.
+    settings.CORS_ALLOWED_ORIGINS = ["https://www.nala.example"]
+    response = api_client.options(
+        f"{PUBLIC}/branches/redhill/holds/",
+        HTTP_ORIGIN="https://www.nala.example",
+        HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type,idempotency-key",
+    )
+    assert response.status_code == 200
+    allowed = response["access-control-allow-headers"]
+    assert "idempotency-key" in allowed and "content-type" in allowed

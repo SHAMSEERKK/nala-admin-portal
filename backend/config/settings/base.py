@@ -3,6 +3,8 @@
 from datetime import timedelta
 from pathlib import Path
 
+from corsheaders.defaults import default_headers as cors_default_headers
+
 from config.env import env_bool, env_int, env_list, env_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -42,6 +44,8 @@ LOCAL_APPS = [
     "apps.branches",
     "apps.dashboard",
     "apps.dining",
+    "apps.menu",
+    "apps.orders",
     "apps.inventory",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -125,7 +129,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # ---------------------------------------------------------------------------
@@ -155,8 +159,8 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BEAT_SCHEDULE: dict = {
     # Availability already ignores expired holds; this tidies their status and history.
     "dining-expire-holds": {"task": "apps.dining.tasks.expire_stale_holds", "schedule": 60.0},
-    # Stock actions already treat expired batches as unusable; this flips their status
-    # to Wasted shortly after midnight branch time so they show up for waste review.
+    # Writes off what is left of expired stock batches as waste (at unit price) shortly
+    # after midnight branch time. Inventory requests also do this, so nothing waits on it.
     "inventory-expire-batches": {"task": "apps.inventory.tasks.expire_batches", "schedule": 900.0},
 }
 
@@ -186,6 +190,9 @@ REST_FRAMEWORK = {
         # Public (customer website) booking API.
         "public_availability": env_str("PUBLIC_AVAILABILITY_THROTTLE_RATE", default="60/min"),
         "public_booking": env_str("PUBLIC_BOOKING_THROTTLE_RATE", default="10/min"),
+        # Public (customer website) online ordering.
+        "public_order": env_str("PUBLIC_ORDER_THROTTLE_RATE", default="10/min"),
+        "public_tracking": env_str("PUBLIC_TRACKING_THROTTLE_RATE", default="30/min"),
     },
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
     "ALLOWED_VERSIONS": ["v1"],
@@ -220,6 +227,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v[0-9]+",
+    # Only the serializer-documented APIs are published (see apps.core.schema).
+    "PREPROCESSING_HOOKS": ["apps.core.schema.documented_endpoints_only"],
 }
 
 # ---------------------------------------------------------------------------
@@ -227,6 +236,9 @@ SPECTACULAR_SETTINGS = {
 # ---------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", default=[])
 CORS_ALLOW_CREDENTIALS = True
+# The API's own request headers: browsers on another origin (the customer website) may only
+# send headers listed here, and the booking API asks for an Idempotency-Key on holds.
+CORS_ALLOW_HEADERS = (*cors_default_headers, "idempotency-key", "x-request-id")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # ---------------------------------------------------------------------------
@@ -274,3 +286,30 @@ LOGGING = {
         "django.db.backends": {"level": "WARNING"},
     },
 }
+
+# ---------------------------------------------------------------------------
+# Email (order confirmations). Development uses Mailpit (docker compose); production sets a
+# real SMTP server through these variables.
+# ---------------------------------------------------------------------------
+EMAIL_BACKEND = env_str("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env_str("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env_int("EMAIL_PORT", default=1025)
+EMAIL_HOST_USER = env_str("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env_str("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", default=False)
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", default=15)
+DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", default="NALA <orders@nala.restaurant>")
+
+# The customer website (fallback when a branch has no website_url of its own). Order tracking
+# links in emails point here; production requires https.
+CUSTOMER_SITE_URL = env_str("CUSTOMER_SITE_URL", default="http://localhost:3000")
+#: How long an order tracking link works.
+ORDER_TRACKING_DAYS = env_int("ORDER_TRACKING_DAYS", default=30)
+#: Emails on each status change (accepted, out for delivery ...): built in, off by default.
+ORDER_STATUS_EMAILS = env_bool("ORDER_STATUS_EMAILS", default=False)
+
+# The branch the customer website serves when it asks for the "default" branch (bookings,
+# menu, orders, tracking). Single-branch for now; per-branch websites can instead address a
+# branch by id again, without code changes.
+WEBSITE_BRANCH_CODE = env_str("WEBSITE_BRANCH_CODE", default="RED")

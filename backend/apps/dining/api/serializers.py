@@ -506,6 +506,15 @@ class PublicHoldSerializer(serializers.Serializer):
     start_at = serializers.DateTimeField()
     guest_count = serializers.IntegerField(min_value=1, max_value=200)
     duration_minutes = serializers.IntegerField(min_value=5, max_value=720, required=False)
+    #: Fields a customer must never send: tables are allocated by the backend only.
+    TABLE_FIELDS = ("table", "tables", "table_id", "table_ids", "combination", "combination_id")
+
+    def validate(self, attrs):
+        if any(field in self.initial_data for field in self.TABLE_FIELDS):
+            raise serializers.ValidationError(
+                {"tables": "Tables are assigned automatically; they can't be chosen online."}
+            )
+        return attrs
 
 
 class PublicConfirmSerializer(serializers.Serializer):
@@ -517,7 +526,7 @@ class PublicConfirmSerializer(serializers.Serializer):
 
 
 class PublicReservationSerializer(serializers.ModelSerializer):
-    """What the customer sees: no tables, no internal notes."""
+    """What the customer sees: their own booking; never tables or internal notes."""
 
     branch = serializers.SerializerMethodField()
 

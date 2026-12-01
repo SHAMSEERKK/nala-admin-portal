@@ -1,0 +1,6 @@
+{% autoescape off %}{{ headline }}
+
+Order {{ order.reference }}{% if status == "rejected" or status == "cancelled" %}{% if order.cancellation_reason %}: {{ order.cancellation_reason }}{% endif %}. Nothing has been charged.{% else %}. Follow it with the tracking link in your confirmation email.{% endif %}
+
+Questions?{% if branch.phone %} Call {{ branch.name }} on {{ branch.phone }}.{% else %} Reply to this email.{% endif %}
+{% endautoescape %}

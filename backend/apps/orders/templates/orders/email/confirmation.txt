@@ -1,0 +1,19 @@
+{% autoescape off %}Thank you{% if first_name %}, {{ first_name }}{% endif %}.
+
+Your order {{ order.reference }} at NALA {{ branch.name }} has been placed.
+{% if track_url %}
+Track your order: {{ track_url }}
+(This link is private to your order and works for {{ tracking_days }} days. Don't share it.)
+{% endif %}
+Your order
+{% for line in items %}  {{ line.quantity }} x {{ line.name }}{% if line.variant_name %} ({{ line.variant_name }}){% endif %}  {{ symbol }}{{ line.line_total }}
+{% endfor %}
+Subtotal  {{ symbol }}{{ order.subtotal }}
+Delivery  {{ symbol }}{{ order.delivery_fee }}
+Total     {{ symbol }}{{ order.total }}
+
+Deliver to: {{ order.delivery_address }}
+Payment: pay by card or cash when your order arrives.
+
+Questions?{% if branch.phone %} Call {{ branch.name }} on {{ branch.phone }}.{% else %} Reply to this email.{% endif %}
+{% endautoescape %}

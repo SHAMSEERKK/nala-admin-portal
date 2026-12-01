@@ -10,6 +10,7 @@ Last updated: 2026-12-02 (inventory, expiry tracking & wastage)
 | 3b | Table management & reservation engine (admin portal) | ✅ Complete (verified, see below) |
 | 3c | Walk-in booking enhancement (admin portal) | ✅ Complete (verified, see below) |
 | 3d | Dynamic schedules, calendar overrides, booking rules, gap-aware engine (admin portal + backend) | ✅ Complete (verified, see below) |
+| 3e | Customer table choice, website booking integration, real-world scenario suite | ✅ Complete (verified, see below) |
 | 4 | Inventory, expiry tracking & wastage (admin portal + backend) | ✅ Complete (verified, see below) |
 | 4+ | Other modules (Branch Management CRUD, roles & permissions, menu, orders, …); customer web app redesign | ⏳ Waiting for instructions |
 
@@ -81,6 +82,26 @@ Design: [inventory.md](docs/architecture/inventory.md). Screenshots: [docs/scree
 - Email or SMS expiry alerts (needs a provider).
 - Purchase orders and stock transfers (not specified).
 - Recipe-based consumption and refund stock reversal (with the menu and orders modules).
+
+## Phase 3e: Customer table choice & website booking integration (2026-12-01)
+
+Branch `feature/table-reservation-integration` (this repo and `nala-font-end`).
+
+- **Review first:** the existing engine already met the brief's operational needs: overlap prevention (row locks + GiST exclusion), dynamic availability, durations, separate reservation and table states, no-show release, early check-in, early finish and cleaning, overstay, reschedule, reassign, cancel, walk-ins, blocks. Nothing was rewritten.
+- **New: customers can choose a table.** `GET /api/v1/public/branches/{slug}/tables/` lists the online tables for a slot with seats, area and availability. Holds accept an optional `table_id` / `combination_id`, which goes through the same locked protocol and is never swapped. "Best available" remains the default. Public responses now include the booked table codes.
+- **Fixed: cross-origin booking was impossible.** CORS didn't allow the `Idempotency-Key` header the hold endpoint asks for, so a browser on the website's origin could never create a hold. `CORS_ALLOW_HEADERS` now includes it.
+- **Website** (`nala-font-end`): Reserve a Table now uses the live API: date → guests → stay length → live times → table (best available or a specific free table) → details → hold + confirm → confirmation page with the reference and table. Refreshes every minute; a lost race shows a clear message and refreshed choices.
+- **One website per branch (2026-12-01):** each branch's site is built with its branch id (`NEXT_PUBLIC_RMS_BRANCH_ID`, the same id the admin portal sends as `X-Branch-ID`), so there's no restaurant step. Public URLs take the branch id (the slug still works), and `GET public/branches/{id}/` returns one branch's settings. A table from another branch can't be held through a branch's id.
+- **Admin portal:** table state labels now read "Maintenance / blocked" and "Unavailable". **Responsive fixes:** the Tables page summary cards and filter toolbar follow the content width (container queries, which allow for the sidebar), instead of squeezing 8 cards and 6 filters next to the sidebar on 1280–1600 px laptops. The dashboard and Slot Occupancy no longer scroll sideways on phones. Checked on 16 pages at 1508 / 1440 / 1257 / 1024 / 768 / 390 px: no horizontal overflow.
+- **Dev setup:** `.gitattributes` keeps `*.sh` LF (Windows checkouts broke the Postgres init and entrypoint scripts); the DB host port is configurable (`POSTGRES_HOST_PORT`); `web-app` is behind the `web` compose profile so `docker compose up --build` works without the paused `web_app/`.
+
+| Check | Result |
+|---|---|
+| Backend tests (PostgreSQL) | **259 passed** (19 new: `test_booking_scenarios.py` covers the brief's 10 scenarios + table choice; 2 real-thread races on chosen tables; CORS header) |
+| Backend Ruff / format / migrations | Clean / clean / no changes |
+| Admin portal | ESLint and type-check clean; **185/185** tests pass (with `--maxWorkers=3` inside Docker on Windows; 17 parallel workers time out in the VM) |
+| Website | `next build` + TypeScript clean |
+| Live browser (Chromium, production build against the Docker API) | **11/11**: tables listed for a slot; chosen table booked and confirmed with reference; second guest sees it unavailable; two guests racing for one table → exactly one booking, the other told clearly; large party asked to call; no overflow at 390 px; no console errors |
 
 ## Phase 3d: Dynamic time slots, schedules & reservation engine (2026-11-30)
 
