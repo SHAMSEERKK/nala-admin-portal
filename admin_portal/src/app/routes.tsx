@@ -62,6 +62,48 @@ const pages: Record<string, RouteObject["lazy"]> = {
     })),
   "/reservations/timeline": () =>
     import("@/features/dining/pages/TimelinePage").then((m) => ({ Component: m.TimelinePage })),
+  "/inventory/items": () =>
+    import("@/features/inventory/pages/InventoryItemsPage").then((m) => ({
+      Component: m.InventoryItemsPage,
+    })),
+  "/inventory/stock-in": () =>
+    import("@/features/inventory/pages/StockInPage").then((m) => ({ Component: m.StockInPage })),
+  "/inventory/stock-out": () =>
+    import("@/features/inventory/pages/StockOutPage").then((m) => ({ Component: m.StockOutPage })),
+  "/inventory/batches": () =>
+    import("@/features/inventory/pages/BatchesPage").then((m) => ({ Component: m.BatchesPage })),
+  "/inventory/movements": () =>
+    import("@/features/inventory/pages/MovementsPage").then((m) => ({
+      Component: m.MovementsPage,
+    })),
+  "/inventory/categories": () =>
+    import("@/features/inventory/pages/CategoriesPage").then((m) => ({
+      Component: m.CategoriesPage,
+    })),
+  "/inventory/suppliers": () =>
+    import("@/features/inventory/pages/SuppliersPage").then((m) => ({
+      Component: m.SuppliersPage,
+    })),
+  "/wastage/expiry-alerts": () =>
+    import("@/features/inventory/pages/ExpiryAlertsPage").then((m) => ({
+      Component: m.ExpiryAlertsPage,
+    })),
+  "/wastage/stocktake": () =>
+    import("@/features/inventory/pages/StocktakePage").then((m) => ({
+      Component: m.StocktakePage,
+    })),
+  "/wastage/logs": () =>
+    import("@/features/inventory/pages/WastageLogsPage").then((m) => ({
+      Component: m.WastageLogsPage,
+    })),
+  "/reports/inventory": () =>
+    import("@/features/inventory/pages/InventoryReportPage").then((m) => ({
+      Component: m.InventoryReportPage,
+    })),
+  "/reports/wastage": () =>
+    import("@/features/inventory/pages/WastageReportPage").then((m) => ({
+      Component: m.WastageReportPage,
+    })),
 };
 
 function pageRoute(path: string, fallback: RouteObject["element"]): RouteObject {

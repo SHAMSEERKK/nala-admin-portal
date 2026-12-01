@@ -4,7 +4,7 @@ import { NavLink } from "react-router";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
-import type { NavChild, NavItem } from "@/config/navigation";
+import { visibleChildren, type NavChild, type NavItem } from "@/config/navigation";
 import { useBranch } from "@/providers/branch-context";
 import { cn } from "@/utils/cn";
 
@@ -47,13 +47,13 @@ export function ModulePlaceholderPage({ item, child }: ModulePlaceholderPageProp
           </p>
         </div>
 
-        {item.children && item.children.length > 1 && (
+        {visibleChildren(item).length > 1 && (
           <div className="border-line bg-surface-muted border-t px-5 py-4">
             <p className="text-muted mb-2.5 text-[0.68rem] font-bold tracking-[0.12em] uppercase">
               Pages in {item.label}
             </p>
             <ul className="flex flex-wrap gap-2">
-              {item.children.map((c) => (
+              {visibleChildren(item).map((c) => (
                 <li key={c.id}>
                   <NavLink
                     to={c.path}

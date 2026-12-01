@@ -63,6 +63,12 @@ Optional development dining data (sections, tables, combinations, opening hours,
 docker compose exec backend python manage.py seed_dining --with-reservations
 ```
 
+Optional development inventory data (catalogue, suppliers, stock, usage and waste):
+
+```sh
+docker compose exec backend python manage.py seed_inventory
+```
+
 Then open http://localhost:5173 and sign in with **nalaadmin@gmail.com** / **123**. These defaults come from `DEV_ADMIN_*` in `.env`.
 
 The command is idempotent and never resets an existing password unless you pass `--reset-password`. It refuses to run in production. The weak password is for local testing only.
@@ -121,6 +127,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs all of the above against Postgr
 - **API layout**: `/api/v1/admin/` (staff; auth under `/api/v1/admin/auth/`), `/api/v1/public/` (customer site, later). Module endpoints are added phase by phase.
 - **Branch context**: the portal sends the selected branch as `X-Branch-ID` on every admin request; branch-scoped views use `BranchScopedMixin` and `request.branch`. Rules for new modules: [docs/architecture/branch-context.md](docs/architecture/branch-context.md).
 - **Tables & reservations**: availability, allocation, concurrency and API are described in [docs/architecture/reservations.md](docs/architecture/reservations.md).
+- **Inventory, expiry & wastage**: batches, the stock ledger, the expiry scheduler, waste review, stocktakes and reports are described in [docs/architecture/inventory.md](docs/architecture/inventory.md).
 - **Admin portal**: navigation, routes, breadcrumbs and placeholder pages all come from `admin_portal/src/config/navigation.ts`. Design tokens are in `admin_portal/src/styles/index.css`.
 - **Project status**: see [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - **Settings**: `config/settings/{base,dev,test,prod}.py`. The production settings refuse to start if `DEBUG` is on, the allowed hosts are empty, or the secret key is weak.

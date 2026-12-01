@@ -3,7 +3,7 @@ import { useState } from "react";
 import { NavLink, useLocation } from "react-router";
 
 import { Tooltip } from "@/components/ui/Tooltip";
-import { isPathInItem, type NavItem } from "@/config/navigation";
+import { isPathInItem, visibleChildren, type NavItem } from "@/config/navigation";
 import { cn } from "@/utils/cn";
 
 interface SidebarNavItemProps {
@@ -73,7 +73,7 @@ export function SidebarNavItem({ item, collapsed, onNavigate }: SidebarNavItemPr
       </button>
       {open && (
         <ul id={groupId} className="mt-0.5 mb-1 ml-[1.35rem] border-l border-white/12 pl-3">
-          {item.children.map((child) => (
+          {visibleChildren(item).map((child) => (
             <li key={child.id}>
               <NavLink
                 to={child.path}

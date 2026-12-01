@@ -312,6 +312,8 @@ Live GPS points are **not** stored in Postgres. They go to Redis with a TTL and 
 
 ### 3.9 Inventory, expiry & wastage
 
+> **Implemented** (2026-12-02); the built design is in [inventory.md](inventory.md). Changes from this draft: `unit_of_measure` became a fixed unit list on the item, `branch_inventory_item` became `BranchItemSetting` (levels only; on-hand quantity is computed, not stored), and a `stock_transaction` table groups the movements of each usage, waste or adjustment. Stock movements are append-only as planned.
+
 ```mermaid
 erDiagram
   inventory_item ||--o{ stock_batch : "received as"

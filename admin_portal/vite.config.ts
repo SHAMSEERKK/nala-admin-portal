@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => {
       setupFiles: ["./src/test/setup.ts"],
       exclude: [...configDefaults.exclude, "e2e/**"],
       css: false,
+      // Full click-through UI tests (forms, dialogs) can take a few seconds when all
+      // files run in parallel; the 5 s default made them time out intermittently.
+      testTimeout: 15_000,
     },
   };
 });

@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.branches.models import Branch
+from apps.inventory.models import BranchItemSetting, InventoryItem, Unit
 
 pytestmark = pytest.mark.django_db
 
@@ -38,10 +39,21 @@ def test_summary_returns_data_for_the_selected_branch(admin_client, branches):
         "revenue_today": None,
         "orders_today": None,
         "active_reservations": 0,
-        "inventory_alerts": None,
+        "inventory_alerts": 0,
     }
     # Local time is expressed in the branch's own time zone (Europe/London).
     assert red.json()["local_time"].endswith(("+00:00", "+01:00"))
+
+
+def test_inventory_alerts_count_low_stock_for_the_selected_branch_only(admin_client, branches):
+    item = InventoryItem.objects.create(name="Cream", unit=Unit.L)
+    BranchItemSetting.objects.create(branch=branches["RED"], item=item, reorder_level=2)
+
+    red = admin_client.get(SUMMARY, HTTP_X_BRANCH_ID=str(branches["RED"].public_id))
+    glo = admin_client.get(SUMMARY, HTTP_X_BRANCH_ID=str(branches["GLO"].public_id))
+
+    assert red.json()["metrics"]["inventory_alerts"] == 1  # out of stock at Redhill
+    assert glo.json()["metrics"]["inventory_alerts"] == 0  # not stocked at Gloucestershire
 
 
 def test_summary_requires_branch_header(admin_client, branches):

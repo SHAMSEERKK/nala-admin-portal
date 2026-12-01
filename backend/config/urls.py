@@ -15,6 +15,7 @@ admin_api_v1 = [
     # Branch-scoped endpoints (require X-Branch-ID; see apps.branches.context):
     path("dashboard/", include("apps.dashboard.urls")),
     path("dining/", include("apps.dining.api.urls")),
+    path("inventory/", include("apps.inventory.api.urls")),
 ]
 
 public_api_v1 = [

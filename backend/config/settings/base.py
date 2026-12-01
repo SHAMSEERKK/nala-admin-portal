@@ -42,6 +42,7 @@ LOCAL_APPS = [
     "apps.branches",
     "apps.dashboard",
     "apps.dining",
+    "apps.inventory",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -154,6 +155,9 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BEAT_SCHEDULE: dict = {
     # Availability already ignores expired holds; this tidies their status and history.
     "dining-expire-holds": {"task": "apps.dining.tasks.expire_stale_holds", "schedule": 60.0},
+    # Stock actions already treat expired batches as unusable; this flips their status
+    # to Wasted shortly after midnight branch time so they show up for waste review.
+    "inventory-expire-batches": {"task": "apps.inventory.tasks.expire_batches", "schedule": 900.0},
 }
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import { Outlet } from "react-router";
 import { AdminHeader } from "@/components/navigation/AdminHeader";
 import { Sidebar } from "@/components/navigation/Sidebar";
 import { DiningOverlayHost } from "@/features/dining/components/DiningOverlayHost";
+import { InventoryOverlayHost } from "@/features/inventory/components/InventoryOverlayHost";
 import { usePersistentBoolean } from "@/hooks/usePersistentState";
 import { cn } from "@/utils/cn";
 
@@ -62,6 +63,7 @@ export function AdminLayout() {
           <Outlet />
         </main>
         <DiningOverlayHost />
+        <InventoryOverlayHost />
       </div>
     </div>
   );

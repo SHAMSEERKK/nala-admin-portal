@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { navSections } from "@/config/navigation";
@@ -9,12 +9,17 @@ vi.mock("@/features/auth/api/authApi", async (importOriginal) => {
   const actual = await importOriginal<typeof authApi>();
   return { ...actual, restoreSession: vi.fn(), logout: vi.fn(), login: vi.fn() };
 });
+// The Suppliers sub-page is a real screen; keep it off the network.
+vi.mock("@/features/inventory/api/inventoryApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/inventory/api/inventoryApi")>()),
+  fetchSuppliers: vi.fn().mockResolvedValue([]),
+}));
 
 const allItems = navSections.flatMap((s) => s.items);
 const allChildPages = allItems.flatMap((item) =>
   (item.children ?? []).map((child) => ({ item, child })),
 );
-/** Sub-pages that are real screens now (Table Management & Reservations modules). */
+/** Sub-pages that are real screens now (Tables, Reservations, Inventory, Wastage, Reports). */
 const BUILT = new Set([
   "/tables/all",
   "/tables/floor-plan",
@@ -31,6 +36,18 @@ const BUILT = new Set([
   "/reservations/timeline",
   "/reservations/pending",
   "/reservations/walk-in",
+  "/inventory/items",
+  "/inventory/stock-in",
+  "/inventory/stock-out",
+  "/inventory/batches",
+  "/inventory/movements",
+  "/inventory/categories",
+  "/inventory/suppliers",
+  "/wastage/expiry-alerts",
+  "/wastage/stocktake",
+  "/wastage/logs",
+  "/reports/inventory",
+  "/reports/wastage",
 ]);
 const placeholderPages = allChildPages.filter(({ child }) => !BUILT.has(child.path));
 
@@ -63,7 +80,9 @@ describe("admin navigation", () => {
 
     await user.click(within(nav).getByRole("link", { name: "Suppliers" }));
 
-    expect(router.state.location.pathname).toBe("/inventory/suppliers");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/inventory/suppliers");
+    });
     expect(await screen.findByRole("heading", { level: 1, name: "Suppliers" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Suppliers" })).toHaveAttribute(
       "aria-current",
@@ -72,6 +91,22 @@ describe("admin navigation", () => {
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(breadcrumb).getByText("Restaurant Management")).toBeInTheDocument();
     expect(within(breadcrumb).getByRole("link", { name: "Inventory & Stock" })).toBeInTheDocument();
+  });
+
+  it("hides menu entries kept for later but still serves their routes", async () => {
+    const { user } = renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
+    await user.click(within(nav).getByRole("button", { name: "Inventory & Stock" }));
+
+    expect(within(nav).getByRole("link", { name: "Suppliers" })).toBeInTheDocument();
+    for (const label of [
+      "Batch Management",
+      "Stock Movements",
+      "Purchase Orders",
+      "Stock Transfers",
+    ]) {
+      expect(within(nav).queryByRole("link", { name: label })).not.toBeInTheDocument();
+    }
   });
 
   it("opens the group of the current page automatically", async () => {

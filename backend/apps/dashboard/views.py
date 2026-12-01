@@ -17,6 +17,7 @@ from apps.accounts.permissions import IsAdminPortalUser
 from apps.branches.context import BranchScopedMixin
 from apps.branches.serializers import BranchSerializer
 from apps.dining.models import Reservation, ReservationStatus
+from apps.inventory.services.queries import alert_count
 
 METRIC_KEYS = ("revenue_today", "orders_today", "active_reservations", "inventory_alerts")
 
@@ -49,6 +50,8 @@ class DashboardSummaryView(BranchScopedMixin, APIView):
                 ReservationStatus.PENDING_APPROVAL,
             ],
         ).count()
+        # Low / out-of-stock items, batches expiring soon, expired stock awaiting review.
+        metrics["inventory_alerts"] = alert_count(branch)
         return Response(
             {
                 "branch": BranchSerializer(branch).data,

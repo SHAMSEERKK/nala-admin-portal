@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-11-30 (dynamic schedules, booking rules & reservation engine)
+Last updated: 2026-12-02 (inventory, expiry tracking & wastage)
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -10,7 +10,77 @@ Last updated: 2026-11-30 (dynamic schedules, booking rules & reservation engine)
 | 3b | Table management & reservation engine (admin portal) | ✅ Complete (verified, see below) |
 | 3c | Walk-in booking enhancement (admin portal) | ✅ Complete (verified, see below) |
 | 3d | Dynamic schedules, calendar overrides, booking rules, gap-aware engine (admin portal + backend) | ✅ Complete (verified, see below) |
-| 3+ | Other modules (Branch Management CRUD, roles & permissions, menu, orders, …); customer web app redesign | ⏳ Waiting for instructions |
+| 4 | Inventory, expiry tracking & wastage (admin portal + backend) | ✅ Complete (verified, see below) |
+| 4+ | Other modules (Branch Management CRUD, roles & permissions, menu, orders, …); customer web app redesign | ⏳ Waiting for instructions |
+
+## Phase 4b: Automatic expiry waste, per-purchase report, simpler forms (2026-12-02)
+
+Owner requirement: track quantity, expiry, wastage and the financial loss per purchase. Design: [inventory.md §3, §4, §7, §13](docs/architecture/inventory.md).
+
+- **Automatic write-off.** On expiry the remaining quantity becomes waste automatically at its unit price. 10 kg × 100 unused gives 1,000 waste; 7 kg used gives 3 kg × 100 = 300. Runs from Celery beat and at the start of every inventory request. The manual waste review was removed.
+- **Update used quantity** on each purchase: total used so far. After expiry it moves stock out of the write-off, and the waste is recalculated.
+- **Inventory Report rebuilt** per purchase: purchased quantity, unit price, purchase cost, used, remaining, waste quantity and cost, validity, expiry and status, with totals and filters. **Export to Excel (CSV)** downloads the full report from the server.
+- **Simpler UI:**
+  - Add item and Add stock lost the stock code, description, par level, batch code, notes and read-only unit fields.
+  - Usage has no reason picker; the Items table has no suggested-order column.
+  - Stock In shows used, left and waste per purchase.
+  - Stocktake is hidden from the menu.
+- Migration `inventory.0002`: status label "Waste" and the source "Expired automatically". Choices only; no data change.
+
+| Check | Result |
+|---|---|
+| Backend tests | **302 passed** (the owner's 1,000 and 300 examples, correction after expiry, expiry-date correction, report totals, CSV export) |
+| Admin portal | Type-check, ESLint, Prettier clean; **213/213 tests pass** |
+| Live browser | **12/12**: simplified forms, Stocktake hidden, Stock In used/left/waste with Update used, report columns and totals, real CSV download, no overflow at 390 px, no console or HTTP errors |
+
+## Phase 4: Inventory, expiry tracking & wastage (2026-12-02)
+
+Design: [inventory.md](docs/architecture/inventory.md). Screenshots: [docs/screenshots/inventory/](docs/screenshots/inventory/).
+
+- **Backend `apps.inventory`**:
+  - Shared catalogue (items, categories, suppliers) with per-branch reorder and par levels.
+  - Stock batches: quantity, unit price, automatic total, validity days, automatic expiry date.
+  - Append-only stock ledger priced at batch cost; stock transactions for usage, waste and adjustments; stocktakes.
+  - Migration `inventory.0001`.
+- **Automatic expiry**: Celery beat (`inventory-expire-batches`, every 15 minutes) marks batches **Wasted** at the start of their expiry day in the branch's time zone. Stock actions never use expired stock even if the job hasn't run. `manage.py expire_inventory` runs it by hand.
+- **Waste management**:
+  - Waste review of an expired batch records the actual wasted quantity. Example: 10 kg expired, 2 kg wasted, loss £3.00, the other 8 kg booked as "Used, not logged".
+  - Wastage logging any time with reasons (expired, spoiled, overcooked, dropped, damaged, other).
+  - The loss is always quantity × batch price. Voids reverse cleanly.
+- **Stock operations**:
+  - Usage takes the batch that expires first unless a batch is chosen.
+  - Batch adjustments; receipt edits and voids while a batch is untouched; idempotent stock POSTs.
+  - End-of-shift stocktake with waste per line: shortfall = usage not logged, surplus = stocktake gain.
+- **Reports**:
+  - Opening value, purchases, usage, waste, adjustments and closing value reconcile exactly.
+  - Waste by reason, item and day; purchases by supplier; per-item movement table with CSV export.
+  - Consumption vs sales is shown as unavailable until recipes and orders exist (Q12).
+- **Dashboard**: "Inventory alerts" now counts low or out-of-stock items, batches expiring soon and expired batches awaiting review.
+- **Admin portal**: 12 pages:
+  - Inventory Items, Stock In, Stock Out, Batch Management, Stock Movements, Categories and Suppliers;
+  - Expiry Alerts, Stocktake and Wastage Logs;
+  - Inventory and Wastage reports.
+  - Plus batch and item drawers that open from any page (`?batch=`, `?item=`).
+  - Hidden from the sidebar for now at the owner's request: Batch Management, Stock Movements, Purchase Orders and Stock Transfers. The first two are built and still open by URL; the last two remain placeholders (not specified).
+- **Dev data**: `manage.py seed_inventory`.
+
+| Check | Result |
+|---|---|
+| Backend tests (PostgreSQL) | **300 passed** (60 new: receiving, expiry and validity, first-to-expire usage, scheduler in London and Kolkata time zones, waste review, rounding exactness, voids, receipt edits, stocktakes, reports reconciliation, permissions, branch isolation, an 8-thread race for the last stock) |
+| Backend Ruff / format / migrations check | Clean / clean / no pending changes |
+| Admin portal | Type-check, ESLint, Prettier clean; **210/210 tests pass** (23 new inventory screen tests); production build OK, every page lazy-loaded |
+| Live browser (device Asia/Kolkata, branch Europe/London) | **30/30**: all 12 pages load; Add stock through the form (total £12.50) and the expired-batch waste review save; no overflow at 390 px; no console or HTTP errors |
+
+**Fixed during verification:**
+- "Suggested order" appeared on healthy items. It now shows only at or below the reorder level.
+- The daily waste chart drew one full-width bar for a one-day range.
+
+**Pending:**
+- Unit conversion (buying in cases or grams for a kg item).
+- Approval steps for stocktakes and large adjustments (needs Roles & Permissions).
+- Email or SMS expiry alerts (needs a provider).
+- Purchase orders and stock transfers (not specified).
+- Recipe-based consumption and refund stock reversal (with the menu and orders modules).
 
 ## Phase 3d: Dynamic time slots, schedules & reservation engine (2026-11-30)
 

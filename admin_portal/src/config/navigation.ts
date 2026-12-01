@@ -35,6 +35,11 @@ export interface NavChild {
   id: string;
   label: string;
   path: string;
+  /**
+   * Kept for later use: left out of the sidebar and module page lists, but the route
+   * still exists (bookmarks and tests keep working). Remove the flag to show it again.
+   */
+  hidden?: boolean;
 }
 
 export interface NavItem {
@@ -55,9 +60,24 @@ export interface NavSection {
   items: NavItem[];
 }
 
-function children(base: string, entries: [id: string, label: string][]): NavChild[] {
-  return entries.map(([id, label]) => ({ id, label, path: `${base}/${id}` }));
+function children(
+  base: string,
+  entries: [id: string, label: string, options?: { hidden: boolean }][],
+): NavChild[] {
+  return entries.map(([id, label, options]) => ({
+    id,
+    label,
+    path: `${base}/${id}`,
+    ...(options?.hidden ? { hidden: true } : {}),
+  }));
 }
+
+/** Children shown in menus (hidden ones are reachable by URL only). */
+export function visibleChildren(item: NavItem): NavChild[] {
+  return (item.children ?? []).filter((c) => !c.hidden);
+}
+
+const HIDDEN = { hidden: true };
 
 const sections: NavSection[] = [
   {
@@ -193,10 +213,13 @@ const sections: NavSection[] = [
           ["items", "Inventory Items"],
           ["stock-in", "Stock In"],
           ["stock-out", "Stock Out"],
+          ["categories", "Categories"],
           ["suppliers", "Suppliers"],
-          ["purchase-orders", "Purchase Orders"],
-          ["transfers", "Stock Transfers"],
-          ["batches", "Batch Management"],
+          // Built or planned, hidden from the menu for now (owner, 2026-12-02).
+          ["batches", "Batch Management", HIDDEN],
+          ["movements", "Stock Movements", HIDDEN],
+          ["purchase-orders", "Purchase Orders", HIDDEN],
+          ["transfers", "Stock Transfers", HIDDEN],
         ]),
       },
       {
@@ -207,7 +230,7 @@ const sections: NavSection[] = [
         description: "Expiry alerts, stocktakes and wastage logging.",
         children: children("/wastage", [
           ["expiry-alerts", "Expiry Alerts"],
-          ["stocktake", "Stocktake"],
+          ["stocktake", "Stocktake", HIDDEN],
           ["logs", "Wastage Logs"],
         ]),
       },
@@ -266,8 +289,8 @@ const sections: NavSection[] = [
           ["orders", "Order Reports"],
           ["reservations", "Reservation Reports"],
           ["branches", "Branch Performance"],
-          ["inventory", "Inventory Reports"],
-          ["wastage", "Wastage Reports"],
+          ["inventory", "Inventory Report"],
+          ["wastage", "Wastage Report"],
           ["financial", "Financial Reports"],
         ]),
       },
