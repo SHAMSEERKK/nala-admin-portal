@@ -57,14 +57,14 @@ export const TABLE_STATE_STYLE: Record<
     dot: "bg-cyan-500",
   },
   blocked: {
-    label: "Blocked",
+    label: "Maintenance / blocked",
     icon: Wrench,
     badge: "bg-red-50 text-red-800 ring-red-600/20",
     card: "border-red-300 bg-red-50/60",
     dot: "bg-red-500",
   },
   inactive: {
-    label: "Inactive",
+    label: "Unavailable",
     icon: CircleSlash,
     badge: "bg-slate-100 text-slate-700 ring-slate-500/20",
     card: "border-slate-300 bg-slate-50",

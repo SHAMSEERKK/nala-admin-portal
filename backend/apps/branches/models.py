@@ -51,6 +51,9 @@ class Branch(PublicIdModel, TimeStampedModel, ArchivableModel):
 
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
+    #: This branch's customer website (its own subdomain), e.g. https://redhill.nala.restaurant.
+    #: Links in emails (order tracking) point here; blank falls back to CUSTOMER_SITE_URL.
+    website_url = models.URLField(blank=True)
 
     timezone = models.CharField(
         max_length=64, default="Europe/London", validators=[validate_timezone]

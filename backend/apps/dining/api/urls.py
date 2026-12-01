@@ -46,12 +46,13 @@ urlpatterns = [
 
 public_urlpatterns = [
     path("branches/", public.PublicBranchListView.as_view(), name="branches"),
+    path("branches/<str:branch>/", public.PublicBranchDetailView.as_view(), name="branch"),
     path(
-        "branches/<slug:slug>/availability/",
+        "branches/<str:branch>/availability/",
         public.PublicAvailabilityView.as_view(),
         name="availability",
     ),
-    path("branches/<slug:slug>/holds/", public.PublicHoldCreateView.as_view(), name="holds"),
+    path("branches/<str:branch>/holds/", public.PublicHoldCreateView.as_view(), name="holds"),
     path(
         "holds/<uuid:hold_id>/confirm/", public.PublicHoldConfirmView.as_view(), name="hold-confirm"
     ),

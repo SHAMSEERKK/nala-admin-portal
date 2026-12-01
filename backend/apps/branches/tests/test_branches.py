@@ -117,3 +117,42 @@ def test_staff_without_branch_assignment_sees_no_branches(api_client, staff_user
 def test_branch_list_requires_admin(api_client, customer_user):
     assert api_client.get(LIST).status_code == 401
     assert api_client.get(LIST, **bearer(customer_user)).status_code == 403
+
+
+def test_admin_edits_the_branch_contact_profile_shown_on_the_website(api_client, admin_user, db):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.branches.models import Branch
+    from apps.core.models import AuditLog
+
+    call_command("seed_branches", stdout=StringIO())
+    red = Branch.objects.get(code="RED")
+    api_client.force_authenticate(admin_user)
+    headers = {"HTTP_X_BRANCH_ID": str(red.public_id)}
+    url = "/api/v1/admin/branches/current/profile/"
+
+    assert api_client.get(url, **headers).json()["phone"] == ""
+    bad = api_client.patch(url, {"phone": "call me"}, format="json", **headers)
+    assert bad.status_code == 400
+    saved = api_client.patch(
+        url,
+        {
+            "phone": "01737 123456",
+            "email": "redhill@nala.restaurant",
+            "address_line1": "1 Station Road",
+            "postal_code": "RH1 1AA",
+            "name": "Hacked",  # read-only: ignored
+        },
+        format="json",
+        **headers,
+    )
+    assert saved.status_code == 200 and saved.json()["name"] == "Redhill"
+    assert AuditLog.objects.filter(action="branches.profile_updated").exists()
+
+    api_client.force_authenticate(None)
+    public = api_client.get("/api/v1/public/branches/default/").json()
+    assert public["phone"] == "01737 123456" and public["email"] == "redhill@nala.restaurant"
+    assert public["address_line1"] == "1 Station Road" and public["postal_code"] == "RH1 1AA"
+    assert api_client.get(url, **headers).status_code == 401  # admins only

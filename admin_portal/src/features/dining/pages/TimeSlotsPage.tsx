@@ -135,7 +135,7 @@ export function TimeSlotsPage() {
             className="rounded-control bg-surface text-ink border-line-strong focus:border-brand-700 focus:ring-brand-700/15 h-10 border px-2.5 text-sm outline-none focus:ring-4"
           />
         </label>
-        <h2 className="text-ink min-w-0 flex-1 text-sm font-bold">
+        <h2 className="text-ink min-w-0 flex-1 basis-48 text-sm font-bold">
           {formatDay(date)}
           {date === today && (
             <span className="text-brand-700 ml-2 text-xs font-semibold">Today</span>

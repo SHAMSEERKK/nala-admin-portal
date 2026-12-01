@@ -12,11 +12,15 @@ x-backend-common: &backend-common
   env_file: .env
   environment: &backend-env
     POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
     POSTGRES_USER: ${APP_DB_USER}
     POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
     REDIS_URL: redis://redis:6379/0
     CELERY_BROKER_URL: redis://redis:6379/1
     CELERY_RESULT_BACKEND: redis://redis:6379/2
+    # Development email: every message lands in Mailpit's inbox (see the mailpit service).
+    EMAIL_HOST: mailpit
+    EMAIL_PORT: "1025"
   volumes:
     - ./backend:/app
   depends_on:
@@ -38,7 +42,8 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "127.0.0.1:5432:5432"
+      # Host port is configurable when 5432 is taken by a local PostgreSQL install.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -64,7 +69,8 @@ services:
       <<: *backend-env
       RUN_MIGRATIONS: "1"
     ports:
-      - "127.0.0.1:8000:8000"
+      # Host port is configurable: Windows can reserve 8000 (see `netsh interface ipv4 show excludedportrange protocol=tcp`).
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 10s
@@ -86,6 +92,13 @@ services:
       backend:
         condition: service_healthy
 
+  # Development inbox: catches every email the backend sends (nothing reaches real people).
+  # Open http://localhost:${MAILPIT_UI_PORT:-8025} to read order confirmations.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
   admin-portal:
     build:
       context: ./admin_portal
@@ -102,7 +115,10 @@ services:
     depends_on:
       - backend
 
+  # Paused customer app (web_app/ is not in this repository): start it explicitly with
+  # `docker compose --profile web up` once the folder exists.
   web-app:
+    profiles: ["web"]
     build:
       context: ./web_app
       target: dev

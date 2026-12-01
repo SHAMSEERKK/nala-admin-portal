@@ -1,0 +1,141 @@
+"""Public online-ordering API for the customer website (no login, rate limited).
+
+Flow: the branch's menu (with its delivery fee and minimum) -> place an order with an
+Idempotency-Key (the response carries the order's private tracking token, once) -> track it
+with POST track/ {token}. The token is the guest's access credential (orders.tracking); it
+travels in a request body, never in a URL the server would log.
+Each branch's website addresses its own branch by id, as for table booking.
+"""
+
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from apps.dining.api.public import PublicView, public_branch
+from apps.menu.models import MenuCategory
+from apps.orders.api import serializers as s
+from apps.orders.models import Order
+from apps.orders.services import LineRequest, get_settings, place_order
+from apps.orders.tracking import order_for_token
+
+
+def _image(request, item) -> str | None:
+    return request.build_absolute_uri(item.image.url) if item.image else None
+
+
+class PublicMenuView(PublicView):
+    """The menu to order from: visible categories with their products. Products that are
+    switched off for the day are included with ``is_available: false`` (shown as
+    unavailable); deleted ones and hidden categories are not."""
+
+    def get(self, request, branch):
+        branch = public_branch(branch)
+        settings = get_settings(branch)
+        categories = (
+            MenuCategory.objects.filter(branch=branch, archived_at__isnull=True, is_active=True)
+            .prefetch_related("items__variants")
+            .order_by("display_order", "name")
+        )
+        data = []
+        for category in categories:
+            products = [
+                p
+                for p in sorted(category.items.all(), key=lambda p: (p.display_order, p.name))
+                if p.archived_at is None
+            ]
+            if not products:
+                continue
+            data.append(
+                {
+                    "id": str(category.public_id),
+                    "name": category.name,
+                    "description": category.description,
+                    "items": [
+                        {
+                            "id": str(p.public_id),
+                            "name": p.name,
+                            "description": p.description,
+                            "price": str(p.price),
+                            "image_url": _image(request, p),
+                            "diet": p.diet,
+                            "spice": p.spice,
+                            "is_available": p.is_available,
+                            "variants": [
+                                {"id": str(v.public_id), "name": v.name, "price": str(v.price)}
+                                for v in p.variants.all()
+                                if v.is_active
+                            ],
+                        }
+                        for p in products
+                    ],
+                }
+            )
+        return Response(
+            {
+                "currency": branch.currency,
+                "accepting_orders": settings.accepting_orders,
+                "delivery_fee": str(settings.delivery_fee),
+                "minimum_order": str(settings.minimum_order),
+                "max_quantity_per_item": settings.max_quantity_per_item,
+                "payment_note": settings.payment_note,
+                "categories": data,
+            }
+        )
+
+
+class PublicOrderCreateView(PublicView):
+    throttle_scope = "public_order"
+
+    def post(self, request, branch):
+        branch = public_branch(branch)
+        ser = s.PublicOrderCreateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        key = request.headers.get("Idempotency-Key") or None
+        if key and len(key) > 80:
+            raise ValidationError({"Idempotency-Key": "Too long."})
+        order, created, token = place_order(
+            branch,
+            lines=[
+                LineRequest(
+                    item_id=line["item_id"],
+                    variant_id=line.get("variant_id"),
+                    quantity=line["quantity"],
+                    notes=line.get("notes", ""),
+                )
+                for line in data["items"]
+            ],
+            customer_name=data["customer_name"],
+            customer_email=data["customer_email"],
+            customer_phone=data["customer_phone"],
+            delivery_address=data["delivery_address"],
+            customer_notes=data.get("customer_notes", ""),
+            idempotency_key=f"public:{key}" if key else None,
+        )
+        order = Order.objects.prefetch_related("items").select_related("branch").get(pk=order.pk)
+        data = s.PublicOrderSerializer(order).data
+        # Returned once, to the browser that placed the order (it's also in the email).
+        data["tracking_token"] = token
+        return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class PublicOrderTrackView(PublicView):
+    """POST {token}: the one order a valid tracking token opens, with its live status.
+
+    Invalid, modified, expired and revoked tokens all get the same 404, so the endpoint never
+    reveals whether a token existed. Rate limited per IP (public_tracking)."""
+
+    throttle_scope = "public_tracking"
+
+    def post(self, request):
+        token = request.data.get("token") if isinstance(request.data, dict) else None
+        order = order_for_token(token) if isinstance(token, str) else None
+        if order is None:
+            return Response(
+                {
+                    "detail": "This tracking link isn't valid or has expired.",
+                    "code": "invalid_tracking_link",
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(s.PublicOrderSerializer(order).data)
