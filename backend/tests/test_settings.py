@@ -30,6 +30,7 @@ def test_env_list_splits_and_trims(monkeypatch):
         ({"DJANGO_DEBUG": "true"}, "DJANGO_DEBUG"),
         ({"DJANGO_ALLOWED_HOSTS": ""}, "DJANGO_ALLOWED_HOSTS"),
         ({"DJANGO_SECRET_KEY": "short"}, "DJANGO_SECRET_KEY"),
+        ({"CUSTOMER_SITE_URL": "http://www.example.com"}, "CUSTOMER_SITE_URL"),
     ],
 )
 def test_prod_settings_refuse_unsafe_config(monkeypatch, overrides, message):
@@ -37,6 +38,7 @@ def test_prod_settings_refuse_unsafe_config(monkeypatch, overrides, message):
         "DJANGO_DEBUG": "false",
         "DJANGO_ALLOWED_HOSTS": "admin.example.com",
         "DJANGO_SECRET_KEY": "x" * 60,
+        "CUSTOMER_SITE_URL": "https://www.example.com",
     }
     for key, value in {**safe, **overrides}.items():
         monkeypatch.setenv(key, value)

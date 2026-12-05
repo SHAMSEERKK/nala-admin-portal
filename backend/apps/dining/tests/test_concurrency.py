@@ -182,3 +182,26 @@ def test_schedule_closure_racing_reservations_never_leaves_a_booking_inside_it(
     ).count()
     assert not (closures and booked), results
     assert closures or booked
+
+
+# --- customers booking at the same moment (scenario 8) ---------------------------------------
+
+
+def test_customers_booking_at_once_get_different_tables(frozen, setup_branch):
+    branch = setup_branch["branch"]
+    results = run_concurrently(
+        3, lambda i: svc.create_hold(branch, guests=2, start=at("19:00"))[0].id
+    )
+    assert [r[0] for r in results] == ["ok", "ok", "ok"], results  # T3, T2, T1
+    assert_no_overlaps()
+
+
+def test_more_customers_than_tables_at_once_never_double_book(frozen, setup_branch):
+    branch = setup_branch["branch"]
+    results = run_concurrently(
+        6, lambda i: svc.create_hold(branch, guests=4, start=at("19:00"))[0].id
+    )
+    kinds = Counter(r[0] for r in results)
+    assert kinds == {"ok": 2, "conflict": 4}, results  # only T2 and T1 seat 4
+    assert Reservation.objects.filter(status="held").count() == 2
+    assert_no_overlaps()

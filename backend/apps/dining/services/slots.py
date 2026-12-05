@@ -113,6 +113,26 @@ def _day_header(sched: DaySchedule, guests: int, duration: int | None) -> dict:
     }
 
 
+def free_seats(
+    snap,
+    start: datetime,
+    end: datetime,
+    *,
+    online: bool,
+    section_id: int | None,
+    buffer: timedelta,
+    exclude_reservation: int | None = None,
+) -> int:
+    """Seats on tables free for [start, end) (+ the new booking's buffer)."""
+    return sum(
+        table.max_capacity
+        for table in snap.tables.values()
+        if (not online or table.online_booking_enabled)
+        and (not section_id or table.section_id == section_id)
+        and snap.is_free(table.id, start, end, exclude_reservation, buffer)
+    )
+
+
 def generate_slots(
     branch: Branch,
     day: date,
@@ -179,12 +199,24 @@ def generate_slots(
             )
             state = "available" if allocate(snap, req) else "full"
             reason = None if state == "available" else "full"
+            seats = free_seats(
+                snap,
+                start,
+                start + timedelta(minutes=dur),
+                online=online,
+                section_id=section_id,
+                buffer=timedelta(minutes=seg.config.buffer),
+                exclude_reservation=exclude_reservation,
+            )
         slot = {
             **_slot_payload(sched, seg, start, dur),
             "state": state,
             "available": state == "available",
             "reason": reason,
             "reason_text": REASON_TEXT.get(reason, "") if reason else "",
+            # Free seats for the whole stay (incl. cleaning) on tables this channel may use:
+            # a figure for guests, never which tables. 0 when the time can't be booked at all.
+            "seats_available": seats if state in ("available", "full") else 0,
         }
         if walk_in:
             slot["seatable_now"] = state == "available" and seat_now_allowed(

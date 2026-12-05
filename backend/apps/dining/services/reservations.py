@@ -519,6 +519,8 @@ def create_hold(
 ) -> tuple[Reservation, str | None]:
     """Reserve a table for a few minutes while the customer enters their details.
 
+    The table is always allocated here, by the branch's strategy (customers never choose).
+
     Returns (held reservation, hold token). The token is returned only when the hold is
     created; replays of the same idempotency key return token None.
     """
@@ -572,7 +574,10 @@ def create_hold(
         )
 
     try:
-        return _book(branch, req, window, build, revalidate=validate), token
+        return (
+            _book(branch, req, window, build, revalidate=validate),
+            token,
+        )
     except IntegrityError as exc:
         if isinstance(exc.__cause__, pg_errors.UniqueViolation) and idempotency_key:
             existing = _replay(branch, idempotency_key)

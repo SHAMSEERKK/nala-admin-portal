@@ -46,5 +46,7 @@ known-first-party = ["apps", "config"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]
-addopts = "-ra --strict-markers"
+# --ds pins the test settings: inside Docker, .env sets DJANGO_SETTINGS_MODULE=...dev, which
+# would otherwise win (tasks would go to the real worker, emails to the real mail server).
+addopts = "-ra --strict-markers --ds=config.settings.test"
 testpaths = ["apps", "tests"]

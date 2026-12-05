@@ -16,6 +16,13 @@ const allChildPages = allItems.flatMap((item) =>
 );
 /** Sub-pages that are real screens now (Table Management & Reservations modules). */
 const BUILT = new Set([
+  "/settings/general",
+  "/orders/all",
+  "/orders/online",
+  "/orders/cancelled",
+  "/menu/categories",
+  "/menu/products",
+  "/menu/availability",
   "/tables/all",
   "/tables/floor-plan",
   "/tables/seating-areas",
@@ -75,10 +82,10 @@ describe("admin navigation", () => {
   });
 
   it("opens the group of the current page automatically", async () => {
-    renderApp("/finance/refunds");
+    renderApp("/inventory/suppliers");
     const nav = await screen.findByRole("navigation", { name: "Admin navigation" });
 
-    expect(within(nav).getByRole("button", { name: "Financial Management" })).toHaveAttribute(
+    expect(within(nav).getByRole("button", { name: "Inventory & Stock" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );

@@ -15,3 +15,10 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 
 REST_FRAMEWORK = {**REST_FRAMEWORK, "DEFAULT_THROTTLE_CLASSES": []}
+
+# Uploaded files (menu photos) go to a throwaway folder, never the real media directory.
+import tempfile  # noqa: E402
+
+MEDIA_ROOT = tempfile.mkdtemp(prefix="rms-test-media-")
+
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"

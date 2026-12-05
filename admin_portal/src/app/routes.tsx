@@ -16,6 +16,26 @@ import { ProtectedRoute } from "@/routes/ProtectedRoute";
  * Pages are lazy-loaded so the main bundle stays small.
  */
 const pages: Record<string, RouteObject["lazy"]> = {
+  "/settings/general": () =>
+    import("@/features/settings/pages/GeneralSettingsPage").then((m) => ({
+      Component: m.GeneralSettingsPage,
+    })),
+  "/orders/all": () =>
+    import("@/features/orders/pages/OrdersPage").then((m) => ({ Component: m.OrdersPage })),
+  "/orders/online": () =>
+    import("@/features/orders/pages/OrdersPage").then((m) => ({ Component: m.OrdersPage })),
+  "/orders/cancelled": () =>
+    import("@/features/orders/pages/OrdersPage").then((m) => ({
+      Component: m.CancelledOrdersPage,
+    })),
+  "/menu/categories": () =>
+    import("@/features/menu/pages/CategoriesPage").then((m) => ({ Component: m.CategoriesPage })),
+  "/menu/products": () =>
+    import("@/features/menu/pages/ProductsPage").then((m) => ({ Component: m.ProductsPage })),
+  "/menu/availability": () =>
+    import("@/features/menu/pages/ProductsPage").then((m) => ({
+      Component: m.ProductAvailabilityPage,
+    })),
   "/tables/all": () =>
     import("@/features/dining/pages/TablesPage").then((m) => ({ Component: m.TablesPage })),
   "/tables/floor-plan": () =>

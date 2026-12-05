@@ -227,10 +227,11 @@ Public (customer) endpoints are under `/api/v1/public/`. They need no login and 
 
 | Method & path | Purpose |
 |---|---|
-| GET `branches/` | Bookable branches and their online limits |
+| GET `branches/` | Bookable branches (each with its `id`) and their online limits |
+| GET `branches/{branch}/` | One branch's name, phone, time zone and online limits, for that branch's own website. `{branch}` in every public URL is the **branch id** (the public UUID the admin portal sends as `X-Branch-ID`); the slug is still accepted for older links. Unknown or archived → 404 |
 | GET `branches/{slug}/availability/?date&guests&duration_minutes` | Slots (time zone, periods, allowed durations, reasons); `alternatives` when nothing is free; `group_booking_required` and the branch phone above the limit. No rule names or table data |
-| POST `branches/{slug}/holds/` `{start_at, guest_count, duration_minutes?}` | Allocate and hold a table for 5 minutes. Returns `hold_id` and `hold_token` (the token is shown only once) |
-| POST `holds/{id}/confirm/` `{hold_token, customer_name, customer_phone, customer_email, special_requests?}` | Confirm (or create a pending request in manual mode). Idempotent. Never exposes tables |
+| POST `branches/{branch}/holds/` `{start_at, guest_count, duration_minutes?}` | Hold a table for 5 minutes. The **backend allocates the table** (branch strategy, locked protocol); a request that names a table (`table`, `tables`, `table_id`, `combination_id` …) is refused with 400. Returns `hold_id` and `hold_token` (shown once), never tables |
+| POST `holds/{id}/confirm/` `{hold_token, customer_name, customer_phone, customer_email, special_requests?}` | Confirm (or create a pending request in manual mode). Idempotent. Returns the reference, status and times; never tables or internal notes |
 | POST `holds/{id}/release/` `{hold_token}` | Give the hold back |
 
 ## 9. Permissions
@@ -260,24 +261,26 @@ Table, section, combination, block, settings and hours changes write to `core.Au
 
 - Slot interval and dining duration replace the earlier single "60-minute slot". Duration defaults to 60 minutes, as the user decided.
 - Parties above the online limit still go to a phone call (earlier decision). Staff book them through the admin portal, using tables, combinations or the manager override.
-- Customers never choose or see tables.
+- Customers never see or choose tables (decision of 2026-12-02, replacing the short-lived customer table choice): they pick date, time, stay and party size; the backend allocates, and each availability slot reports `seats_available` (free seats for the whole stay, a number only). Staff see and change allocations in the admin portal.
 - Notifications (confirmation emails and SMS) aren't implemented yet; there's no provider decision.
 - No payment step; holds are ready for one.
 - No drag-and-drop on the timeline. Rescheduling and reassigning use dialogs that are validated on the server.
 - The OpenAPI schema covers the auth, branch and dashboard endpoints; the dining endpoints are documented here.
 
-## 13. Customer website integration guide (future phase)
+## 13. Customer website integration guide
 
 The website must not reimplement any schedule or availability logic. It uses only:
 
-1. `GET /api/v1/public/branches/` for branch list, time zone and online limits.
+1. **One website per branch.** Each branch's site is built with its own branch id (`NEXT_PUBLIC_RMS_BRANCH_ID` on the NALA site) and calls `GET /api/v1/public/branches/{id}/` for its name, phone, time zone and online limits. Guests never choose a branch, and every call below uses that id.
 2. `GET /api/v1/public/branches/{slug}/availability/?date=YYYY-MM-DD&guests=N[&duration_minutes=M]`:
    - show `allowed_durations` as a duration picker when `flexible_duration_enabled` is true;
    - render `slots` with `label` (already in the branch time zone; never convert with the browser's zone);
    - disable slots where `available` is false and show `reason_text`;
    - show `alternatives` (earlier/later/shorter/other dates) when nothing is free;
    - `closed`/`closed_reason` and `group_booking_required` (call the branch on `phone`).
-3. `POST …/holds/` with the chosen slot's `start_at` (its `id`), `guest_count` and `duration_minutes`, plus an `Idempotency-Key` header. On 409 `no_availability`, refresh availability and show `suggestions`.
-4. `POST /holds/{id}/confirm/` with the hold token and contact details; `POST /holds/{id}/release/` on abandon.
+4. `POST …/holds/` with the chosen slot's `start_at` (its `id`), `guest_count` and `duration_minutes`, plus an `Idempotency-Key` header (allowed by CORS). On 409 (`no_availability`, `table_unavailable`, `slot_taken`), refresh availability and let the guest choose another time.
+5. `POST /holds/{id}/confirm/` with the hold token and contact details; `POST /holds/{id}/release/` on abandon or if confirmation fails.
+
+The NALA marketing site (`nala-font-end`, `components/ReservationForm.tsx` + `components/rms-api.ts`) implements exactly this flow.
 
 All validation (hours, closures, rules, durations, grid, capacity, overlaps, concurrency) runs on the server inside the booking transaction.

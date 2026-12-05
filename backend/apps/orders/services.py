@@ -1,0 +1,241 @@
+"""Order placement and the order lifecycle.
+
+Placing an order: prices always come from the current menu, never from the browser; every
+product must belong to the branch, be on the menu and available; an option must be chosen
+where the product has options; the minimum order applies. An Idempotency-Key makes a
+repeated submission (double click, refresh, retry) return the first order instead of
+creating a second one.
+
+Status changes go through ``set_status`` only, under a row lock, following TRANSITIONS.
+"""
+
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from uuid import UUID
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from psycopg import errors as pg_errors
+
+from apps.branches.models import Branch
+from apps.core.exceptions import BusinessRuleViolation, ConflictError
+from apps.menu.models import MenuItem
+from apps.orders.models import BranchOrderSettings, Order, OrderEvent, OrderItem, OrderStatus
+from apps.orders.notifications import queue_confirmation, queue_status_update
+from apps.orders.tracking import issue_tracking_token
+
+S = OrderStatus
+CENT = Decimal("0.01")
+
+#: Allowed next statuses. Delivery flow: New -> Accepted -> Preparing -> Ready ->
+#: Out for delivery -> Completed. A new order can be rejected; an order can be cancelled
+#: until it leaves the kitchen (Ready and later can't be cancelled).
+TRANSITIONS: dict[str, set[str]] = {
+    S.NEW: {S.ACCEPTED, S.REJECTED, S.CANCELLED},
+    S.ACCEPTED: {S.PREPARING, S.CANCELLED},
+    S.PREPARING: {S.READY, S.CANCELLED},
+    S.READY: {S.OUT_FOR_DELIVERY},
+    S.OUT_FOR_DELIVERY: {S.COMPLETED},
+}
+#: Which timestamp each status sets.
+STAMP = {
+    S.ACCEPTED: "accepted_at",
+    S.PREPARING: "preparing_at",
+    S.READY: "ready_at",
+    S.OUT_FOR_DELIVERY: "dispatched_at",
+    S.COMPLETED: "completed_at",
+    S.REJECTED: "cancelled_at",
+    S.CANCELLED: "cancelled_at",
+}
+NEEDS_REASON = {S.REJECTED, S.CANCELLED}
+
+
+def get_settings(branch: Branch) -> BranchOrderSettings:
+    settings, _ = BranchOrderSettings.objects.get_or_create(branch=branch)
+    return settings
+
+
+def money(amount: Decimal, currency: str) -> str:
+    symbol = {"GBP": "£", "EUR": "€", "USD": "$"}.get(currency, "")
+    return f"{symbol}{amount:.2f}" if symbol else f"{amount:.2f} {currency}"
+
+
+def allowed_next(order: Order) -> list[str]:
+    return [s for s in S.values if s in TRANSITIONS.get(order.status, set())]
+
+
+@dataclass(frozen=True)
+class LineRequest:
+    item_id: UUID
+    quantity: int
+    variant_id: UUID | None = None
+    notes: str = ""
+
+
+def _replay(branch: Branch, key: str | None) -> Order | None:
+    return Order.objects.filter(branch=branch, idempotency_key=key).first() if key else None
+
+
+def place_order(
+    branch: Branch,
+    *,
+    lines: list[LineRequest],
+    customer_name: str,
+    customer_email: str,
+    customer_phone: str,
+    delivery_address: str,
+    customer_notes: str = "",
+    idempotency_key: str | None = None,
+) -> tuple[Order, bool, str | None]:
+    """Create an online delivery order. Returns (order, created, tracking token).
+
+    The tracking token is issued only once the order is saved, and returned only when the
+    order is created (a replay of the same Idempotency-Key gets None: the token was already
+    handed to that browser and emailed). The confirmation email is queued to go out after
+    the transaction commits; if it fails, the order stands.
+    """
+    existing = _replay(branch, idempotency_key)
+    if existing:
+        return existing, False, None
+
+    settings = get_settings(branch)
+    if not settings.accepting_orders:
+        raise BusinessRuleViolation(
+            "We're not taking online orders right now. Please call us to order.",
+            code="not_accepting_orders",
+        )
+    if not lines:
+        raise BusinessRuleViolation("Your order is empty.", code="empty_order")
+
+    products = {
+        p.public_id: p
+        for p in MenuItem.objects.filter(
+            branch=branch, public_id__in={line.item_id for line in lines}
+        )
+        .select_related("category")
+        .prefetch_related("variants")
+    }
+
+    unavailable: list[str] = []
+    rows: list[dict] = []
+    for line in lines:
+        product = products.get(line.item_id)
+        orderable = (
+            product is not None
+            and product.archived_at is None
+            and product.is_available
+            and product.category.archived_at is None
+            and product.category.is_active
+        )
+        if not orderable:
+            unavailable.append(product.name if product else "An item")
+            continue
+        options = [v for v in product.variants.all() if v.is_active]
+        variant = None
+        if options:
+            variant = next((v for v in options if v.public_id == line.variant_id), None)
+            if variant is None:
+                if line.variant_id:
+                    unavailable.append(product.name)
+                    continue
+                raise BusinessRuleViolation(
+                    f"Choose an option for {product.name}.", code="option_required"
+                )
+        elif line.variant_id:
+            unavailable.append(product.name)
+            continue
+        if not 1 <= line.quantity <= settings.max_quantity_per_item:
+            raise BusinessRuleViolation(
+                f"You can order up to {settings.max_quantity_per_item} of each item.",
+                code="invalid_quantity",
+            )
+        unit = variant.price if variant else product.price
+        rows.append(
+            {
+                "menu_item": product,
+                "variant": variant,
+                "name": product.name,
+                "variant_name": variant.name if variant else "",
+                "unit_price": unit,
+                "quantity": line.quantity,
+                "line_total": (unit * line.quantity).quantize(CENT, ROUND_HALF_UP),
+                "notes": line.notes.strip()[:200],
+            }
+        )
+
+    if unavailable:
+        raise BusinessRuleViolation(
+            "Sorry, some items are no longer available: " + ", ".join(unavailable) + ".",
+            code="items_unavailable",
+            items=unavailable,
+        )
+
+    subtotal = sum((r["line_total"] for r in rows), Decimal("0")).quantize(CENT)
+    if subtotal < settings.minimum_order:
+        raise BusinessRuleViolation(
+            f"The minimum order for delivery is {money(settings.minimum_order, branch.currency)}.",
+            code="below_minimum",
+            minimum=str(settings.minimum_order),
+        )
+    fee = settings.delivery_fee
+
+    try:
+        with transaction.atomic():
+            order = Order.objects.create(
+                branch=branch,
+                customer_name=customer_name.strip(),
+                customer_email=customer_email.strip(),
+                customer_phone=customer_phone.strip(),
+                delivery_address=delivery_address.strip(),
+                customer_notes=customer_notes.strip(),
+                currency=branch.currency,
+                subtotal=subtotal,
+                delivery_fee=fee,
+                total=subtotal + fee,
+                idempotency_key=idempotency_key,
+            )
+            OrderItem.objects.bulk_create(OrderItem(order=order, **r) for r in rows)
+            OrderEvent.objects.create(order=order, to_status=S.NEW, reason="Placed online")
+            token = issue_tracking_token(order)
+            queue_confirmation(order, token)
+    except IntegrityError as exc:
+        # Same key submitted twice at once: return the order that won.
+        if isinstance(exc.__cause__, pg_errors.UniqueViolation) and idempotency_key:
+            existing = _replay(branch, idempotency_key)
+            if existing:
+                return existing, False, None
+        raise
+    return order, True, token
+
+
+def set_status(order: Order, to: str, actor=None, *, reason: str = "") -> Order:
+    """The single place an order's status changes."""
+    reason = reason.strip()
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        frm = order.status
+        if to not in TRANSITIONS.get(frm, set()):
+            raise ConflictError(
+                f"A {S(frm).label.lower()} order can't be changed to {S(to).label.lower()}.",
+                code="invalid_transition",
+                allowed=allowed_next(order),
+            )
+        if to in NEEDS_REASON and not reason:
+            raise BusinessRuleViolation(
+                "Please give a reason (the guest may ask why).", code="reason_required"
+            )
+        order.status = to
+        setattr(order, STAMP[to], timezone.now())
+        if to in NEEDS_REASON:
+            order.cancellation_reason = reason[:255]
+        order.save()
+        OrderEvent.objects.create(
+            order=order,
+            from_status=frm,
+            to_status=to,
+            actor=actor if getattr(actor, "is_authenticated", False) else None,
+            reason=reason[:255],
+        )
+        # Guest emails follow real status changes only (switched off unless enabled).
+        queue_status_update(order)
+    return order

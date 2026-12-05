@@ -21,6 +21,8 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         "/api": { target: proxyTarget, changeOrigin: true },
+        // uploaded menu photos (the API returns /media/... paths)
+        "/media": { target: proxyTarget, changeOrigin: true },
       },
       // File-change events don't reach some Docker VMs (Colima, Docker Desktop on some
       // setups) from bind mounts; polling makes hot reload reliable there.

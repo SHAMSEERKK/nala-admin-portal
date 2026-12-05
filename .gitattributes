@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers: they must keep LF line endings on every OS
+# (a Windows checkout with core.autocrlf=true would otherwise break them with "/bin/sh^M").
+*.sh text eol=lf
+Dockerfile text eol=lf

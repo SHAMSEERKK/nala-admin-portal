@@ -194,173 +194,181 @@ export function TablesPage() {
       </Card>
 
       {/* Summary */}
-      <section
-        aria-label="Table summary"
-        className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8"
-      >
-        {stats.isPending || !s ? (
-          Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24" />)
-        ) : (
-          <>
-            <StatCard
-              label="Total tables"
-              value={s.tables.total}
-              hint={`${String(s.tables.active)} active`}
-            />
-            <StatCard
-              label="Seating capacity"
-              value={s.tables.seating_capacity}
-              hint="Active tables"
-            />
-            {(["available", "reserved", "occupied", "blocked", "inactive"] as TableState[]).map(
-              (st) => {
-                const Icon = TABLE_STATE_STYLE[st].icon;
-                const tone = (
-                  {
-                    available: "success",
-                    reserved: "info",
-                    occupied: "violet",
-                    blocked: "danger",
-                    inactive: "muted",
-                  } as const
-                )[st as "available" | "reserved" | "occupied" | "blocked" | "inactive"];
-                return (
-                  <StatCard
-                    key={st}
-                    label={TABLE_STATE_STYLE[st].label}
-                    value={s.tables.by_state[st]}
-                    hint={atLabel}
-                    tone={tone}
-                    icon={<Icon className="size-4" aria-hidden="true" />}
-                  />
-                );
-              },
-            )}
-            <StatCard
-              label="Upcoming today"
-              value={s.today.upcoming}
-              hint={`${String(s.today.covers)} covers booked today`}
-              tone="warning"
-            />
-          </>
-        )}
-      </section>
+      {/* Columns follow the space the page content actually has (container query), not the screen:
+          the sidebar takes a share of the screen, so 8 cards in a row only once each has room for
+          its label. */}
+      <div className="@container mb-5">
+        <section
+          aria-label="Table summary"
+          className="grid grid-cols-2 gap-3 @2xl:grid-cols-4 @min-[96rem]:grid-cols-8"
+        >
+          {stats.isPending || !s ? (
+            Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24" />)
+          ) : (
+            <>
+              <StatCard
+                label="Total tables"
+                value={s.tables.total}
+                hint={`${String(s.tables.active)} active`}
+              />
+              <StatCard
+                label="Seating capacity"
+                value={s.tables.seating_capacity}
+                hint="Active tables"
+              />
+              {(["available", "reserved", "occupied", "blocked", "inactive"] as TableState[]).map(
+                (st) => {
+                  const Icon = TABLE_STATE_STYLE[st].icon;
+                  const tone = (
+                    {
+                      available: "success",
+                      reserved: "info",
+                      occupied: "violet",
+                      blocked: "danger",
+                      inactive: "muted",
+                    } as const
+                  )[st as "available" | "reserved" | "occupied" | "blocked" | "inactive"];
+                  return (
+                    <StatCard
+                      key={st}
+                      label={TABLE_STATE_STYLE[st].label}
+                      value={s.tables.by_state[st]}
+                      hint={atLabel}
+                      tone={tone}
+                      icon={<Icon className="size-4" aria-hidden="true" />}
+                    />
+                  );
+                },
+              )}
+              <StatCard
+                label="Upcoming today"
+                value={s.today.upcoming}
+                hint={`${String(s.today.covers)} covers booked today`}
+                tone="warning"
+              />
+            </>
+          )}
+        </section>
+      </div>
 
-      {/* Toolbar */}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <SegmentedTabs<View>
-          label="View"
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: "list",
-              label: "List",
-              icon: <LayoutList className="size-4" aria-hidden="true" />,
-            },
-            {
-              value: "grid",
-              label: "Grid",
-              icon: <Grid3x3 className="size-4" aria-hidden="true" />,
-            },
-            {
-              value: "floor",
-              label: "Floor",
-              icon: <MapIcon className="size-4" aria-hidden="true" />,
-            },
-            {
-              value: "timeline",
-              label: "Timeline",
-              icon: <CalendarClock className="size-4" aria-hidden="true" />,
-            },
-          ]}
-        />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-end">
-          <div className="relative col-span-2 sm:col-span-1">
-            <Search
-              className="text-muted pointer-events-none absolute bottom-3 left-3 size-4"
-              aria-hidden="true"
-            />
-            <InputField
-              label="Search"
-              placeholder="Table name or number"
-              value={search}
+      {/* Toolbar: the view switch on its own row, the filters in an even grid below it (side by side
+          only when the content is wide enough for both on one line). */}
+      <div className="@container mb-4">
+        <div className="flex flex-col gap-3 @min-[110rem]:flex-row @min-[110rem]:items-end @min-[110rem]:justify-between">
+          <SegmentedTabs<View>
+            label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              {
+                value: "list",
+                label: "List",
+                icon: <LayoutList className="size-4" aria-hidden="true" />,
+              },
+              {
+                value: "grid",
+                label: "Grid",
+                icon: <Grid3x3 className="size-4" aria-hidden="true" />,
+              },
+              {
+                value: "floor",
+                label: "Floor",
+                icon: <MapIcon className="size-4" aria-hidden="true" />,
+              },
+              {
+                value: "timeline",
+                label: "Timeline",
+                icon: <CalendarClock className="size-4" aria-hidden="true" />,
+              },
+            ]}
+          />
+          <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @5xl:grid-cols-6 @min-[110rem]:flex @min-[110rem]:items-end">
+            <div className="relative col-span-2 @xl:col-span-1">
+              <Search
+                className="text-muted pointer-events-none absolute bottom-3 left-3 size-4"
+                aria-hidden="true"
+              />
+              <InputField
+                label="Search"
+                placeholder="Table name or number"
+                value={search}
+                onChange={(e) => {
+                  resetPage(setSearch)(e.target.value);
+                }}
+                className="pl-9"
+                wrapperClassName="@min-[110rem]:w-52"
+              />
+            </div>
+            <SelectField
+              label="Area"
+              value={section}
               onChange={(e) => {
-                resetPage(setSearch)(e.target.value);
+                resetPage(setSection)(e.target.value);
               }}
-              className="pl-9"
-              wrapperClassName="lg:w-52"
-            />
+              wrapperClassName="@min-[110rem]:w-40"
+            >
+              <option value="">All areas</option>
+              {sections.data?.map((sec) => (
+                <option key={sec.id} value={sec.id}>
+                  {sec.name}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Min. seats"
+              value={minCapacity}
+              onChange={(e) => {
+                resetPage(setMinCapacity)(e.target.value);
+              }}
+              wrapperClassName="@min-[110rem]:w-28"
+            >
+              <option value="">Any</option>
+              {[2, 4, 6, 8, 10, 12].map((n) => (
+                <option key={n} value={n}>
+                  {n}+
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Status"
+              value={state}
+              onChange={(e) => {
+                resetPage(setState)(e.target.value);
+              }}
+              wrapperClassName="@min-[110rem]:w-36"
+            >
+              <option value="">Any status</option>
+              {Object.entries(TABLE_STATE_STYLE).map(([value, v]) => (
+                <option key={value} value={value}>
+                  {v.label}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Active"
+              value={active}
+              onChange={(e) => {
+                resetPage(setActive)(e.target.value);
+              }}
+              wrapperClassName="@min-[110rem]:w-28"
+            >
+              <option value="">All</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </SelectField>
+            <SelectField
+              label="Online"
+              value={online}
+              onChange={(e) => {
+                resetPage(setOnline)(e.target.value);
+              }}
+              wrapperClassName="@min-[110rem]:w-32"
+            >
+              <option value="">All</option>
+              <option value="true">Bookable online</option>
+              <option value="false">Staff only</option>
+            </SelectField>
           </div>
-          <SelectField
-            label="Area"
-            value={section}
-            onChange={(e) => {
-              resetPage(setSection)(e.target.value);
-            }}
-            wrapperClassName="lg:w-40"
-          >
-            <option value="">All areas</option>
-            {sections.data?.map((sec) => (
-              <option key={sec.id} value={sec.id}>
-                {sec.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Min. seats"
-            value={minCapacity}
-            onChange={(e) => {
-              resetPage(setMinCapacity)(e.target.value);
-            }}
-            wrapperClassName="lg:w-28"
-          >
-            <option value="">Any</option>
-            {[2, 4, 6, 8, 10, 12].map((n) => (
-              <option key={n} value={n}>
-                {n}+
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Status"
-            value={state}
-            onChange={(e) => {
-              resetPage(setState)(e.target.value);
-            }}
-            wrapperClassName="lg:w-36"
-          >
-            <option value="">Any status</option>
-            {Object.entries(TABLE_STATE_STYLE).map(([value, v]) => (
-              <option key={value} value={value}>
-                {v.label}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Active"
-            value={active}
-            onChange={(e) => {
-              resetPage(setActive)(e.target.value);
-            }}
-            wrapperClassName="lg:w-28"
-          >
-            <option value="">All</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </SelectField>
-          <SelectField
-            label="Online"
-            value={online}
-            onChange={(e) => {
-              resetPage(setOnline)(e.target.value);
-            }}
-            wrapperClassName="lg:w-32"
-          >
-            <option value="">All</option>
-            <option value="true">Bookable online</option>
-            <option value="false">Staff only</option>
-          </SelectField>
         </div>
       </div>
 

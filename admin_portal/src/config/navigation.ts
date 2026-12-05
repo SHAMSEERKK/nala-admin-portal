@@ -13,21 +13,21 @@ import {
   Armchair,
   Boxes,
   CalendarDays,
-  ChartColumn,
-  ChefHat,
-  Contact,
+  // ChartColumn, // icon of a hidden menu (2026-12-02)
+  // ChefHat, // icon of a hidden menu (2026-12-02)
+  // Contact, // icon of a hidden menu (2026-12-02)
   LayoutDashboard,
-  Megaphone,
+  // Megaphone, // icon of a hidden menu (2026-12-02)
   Recycle,
   ScrollText,
   Settings,
   ShieldCheck,
   ShoppingBag,
-  Store,
-  Truck,
-  UserRound,
+  // Store, // icon of a hidden menu (2026-12-02)
+  // Truck, // icon of a hidden menu (2026-12-02)
+  // UserRound, // icon of a hidden menu (2026-12-02)
   UtensilsCrossed,
-  Wallet,
+  // Wallet, // icon of a hidden menu (2026-12-02)
   type LucideIcon,
 } from "lucide-react";
 
@@ -88,22 +88,24 @@ const sections: NavSection[] = [
         children: children("/orders", [
           ["all", "All Orders"],
           ["online", "Online Orders"],
-          ["dine-in", "Dine-in Orders"],
+          // HIDDEN (2026-12-02): Dine-in Orders. Uncomment to restore.
+          // ["dine-in", "Dine-in Orders"],
           ["cancelled", "Cancelled Orders"],
         ]),
       },
-      {
-        id: "kds",
-        label: "Kitchen Display",
-        icon: ChefHat,
-        path: "/kds",
-        description: "Live kitchen queue for accepted orders and preparation status.",
-        children: children("/kds", [
-          ["queue", "Kitchen Queue"],
-          ["preparing", "Preparing Orders"],
-          ["ready", "Ready Orders"],
-        ]),
-      },
+      // HIDDEN (2026-12-02): Kitchen Display. Uncomment to restore.
+      // {
+      //   id: "kds",
+      //   label: "Kitchen Display",
+      //   icon: ChefHat,
+      //   path: "/kds",
+      //   description: "Live kitchen queue for accepted orders and preparation status.",
+      //   children: children("/kds", [
+      //     ["queue", "Kitchen Queue"],
+      //     ["preparing", "Preparing Orders"],
+      //     ["ready", "Ready Orders"],
+      //   ]),
+      // },
       {
         id: "reservations",
         label: "Dining & Reservations",
@@ -139,18 +141,19 @@ const sections: NavSection[] = [
           ["qr-codes", "QR Code Management"],
         ]),
       },
-      {
-        id: "delivery",
-        label: "Delivery Management",
-        icon: Truck,
-        path: "/delivery",
-        description: "Assign drivers and monitor active delivery jobs.",
-        children: children("/delivery", [
-          ["orders", "Delivery Orders"],
-          ["drivers", "Driver Management"],
-          ["assignments", "Driver Assignments"],
-        ]),
-      },
+      // HIDDEN (2026-12-02): Delivery Management. Uncomment to restore.
+      // {
+      //   id: "delivery",
+      //   label: "Delivery Management",
+      //   icon: Truck,
+      //   path: "/delivery",
+      //   description: "Assign drivers and monitor active delivery jobs.",
+      //   children: children("/delivery", [
+      //     ["orders", "Delivery Orders"],
+      //     ["drivers", "Driver Management"],
+      //     ["assignments", "Driver Assignments"],
+      //   ]),
+      // },
     ],
   },
   {
@@ -158,17 +161,18 @@ const sections: NavSection[] = [
     label: "Restaurant Management",
     order: 3,
     items: [
-      {
-        id: "branches",
-        label: "Branch Management",
-        icon: Store,
-        path: "/branches",
-        description: "Restaurant locations, branch configuration and operating hours.",
-        children: children("/branches", [
-          ["all", "All Branches"],
-          ["settings", "Branch Settings"],
-        ]),
-      },
+      // HIDDEN (2026-12-02): Branch Management. Uncomment to restore.
+      // {
+      //   id: "branches",
+      //   label: "Branch Management",
+      //   icon: Store,
+      //   path: "/branches",
+      //   description: "Restaurant locations, branch configuration and operating hours.",
+      //   children: children("/branches", [
+      //     ["all", "All Branches"],
+      //     ["settings", "Branch Settings"],
+      //   ]),
+      // },
       {
         id: "menu",
         label: "Menu Management",
@@ -211,80 +215,83 @@ const sections: NavSection[] = [
           ["logs", "Wastage Logs"],
         ]),
       },
-      {
-        id: "employees",
-        label: "Employee Management",
-        icon: UserRound,
-        path: "/employees",
-        description: "Staff profiles, shifts and attendance.",
-        children: children("/employees", [
-          ["all", "Employees"],
-          ["shifts", "Shift Scheduling"],
-          ["attendance", "Attendance"],
-        ]),
-      },
-      {
-        id: "customers",
-        label: "Customers & Feedback",
-        icon: Contact,
-        path: "/customers",
-        description: "Customer profiles, visit history, ratings and feedback.",
-        children: children("/customers", [
-          ["all", "Customers"],
-          ["guest-history", "Guest History"],
-          ["feedback", "Reviews & Feedback"],
-        ]),
-      },
+      // HIDDEN (2026-12-02): Employee Management. Uncomment to restore.
+      // {
+      //   id: "employees",
+      //   label: "Employee Management",
+      //   icon: UserRound,
+      //   path: "/employees",
+      //   description: "Staff profiles, shifts and attendance.",
+      //   children: children("/employees", [
+      //     ["all", "Employees"],
+      //     ["shifts", "Shift Scheduling"],
+      //     ["attendance", "Attendance"],
+      //   ]),
+      // },
+      // HIDDEN (2026-12-02): Customers & Feedback. Uncomment to restore.
+      // {
+      //   id: "customers",
+      //   label: "Customers & Feedback",
+      //   icon: Contact,
+      //   path: "/customers",
+      //   description: "Customer profiles, visit history, ratings and feedback.",
+      //   children: children("/customers", [
+      //     ["all", "Customers"],
+      //     ["guest-history", "Guest History"],
+      //     ["feedback", "Reviews & Feedback"],
+      //   ]),
+      // },
     ],
   },
-  {
-    id: "business",
-    label: "Business Management",
-    order: 4,
-    items: [
-      {
-        id: "finance",
-        label: "Financial Management",
-        icon: Wallet,
-        path: "/finance",
-        description: "Transactions, refunds, expenses and financial ledger entries.",
-        children: children("/finance", [
-          ["transactions", "Transactions"],
-          ["refunds", "Refunds"],
-          ["expenses", "Expenses"],
-          ["ledger", "Financial Ledger"],
-        ]),
-      },
-      {
-        id: "reports",
-        label: "Reports & Analytics",
-        icon: ChartColumn,
-        path: "/reports",
-        description: "Business performance across sales, operations and inventory.",
-        children: children("/reports", [
-          ["sales", "Sales Reports"],
-          ["orders", "Order Reports"],
-          ["reservations", "Reservation Reports"],
-          ["branches", "Branch Performance"],
-          ["inventory", "Inventory Reports"],
-          ["wastage", "Wastage Reports"],
-          ["financial", "Financial Reports"],
-        ]),
-      },
-      {
-        id: "marketing",
-        label: "Marketing & Promotions",
-        icon: Megaphone,
-        path: "/marketing",
-        description: "Campaigns, discount codes, banners and customer offers.",
-        children: children("/marketing", [
-          ["offers", "Offers"],
-          ["coupons", "Coupons"],
-          ["banners", "Promotional Banners"],
-        ]),
-      },
-    ],
-  },
+  // HIDDEN (2026-12-02): Business Management section (Financial, Reports, Marketing). Uncomment to restore.
+  // {
+  //   id: "business",
+  //   label: "Business Management",
+  //   order: 4,
+  //   items: [
+  //     {
+  //       id: "finance",
+  //       label: "Financial Management",
+  //       icon: Wallet,
+  //       path: "/finance",
+  //       description: "Transactions, refunds, expenses and financial ledger entries.",
+  //       children: children("/finance", [
+  //         ["transactions", "Transactions"],
+  //         ["refunds", "Refunds"],
+  //         ["expenses", "Expenses"],
+  //         ["ledger", "Financial Ledger"],
+  //       ]),
+  //     },
+  //     {
+  //       id: "reports",
+  //       label: "Reports & Analytics",
+  //       icon: ChartColumn,
+  //       path: "/reports",
+  //       description: "Business performance across sales, operations and inventory.",
+  //       children: children("/reports", [
+  //         ["sales", "Sales Reports"],
+  //         ["orders", "Order Reports"],
+  //         ["reservations", "Reservation Reports"],
+  //         ["branches", "Branch Performance"],
+  //         ["inventory", "Inventory Reports"],
+  //         ["wastage", "Wastage Reports"],
+  //         ["financial", "Financial Reports"],
+  //       ]),
+  //     },
+  //     {
+  //       id: "marketing",
+  //       label: "Marketing & Promotions",
+  //       icon: Megaphone,
+  //       path: "/marketing",
+  //       description: "Campaigns, discount codes, banners and customer offers.",
+  //       children: children("/marketing", [
+  //         ["offers", "Offers"],
+  //         ["coupons", "Coupons"],
+  //         ["banners", "Promotional Banners"],
+  //       ]),
+  //     },
+  //   ],
+  // },
   {
     id: "administration",
     label: "Administration",

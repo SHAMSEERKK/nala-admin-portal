@@ -1,11 +1,18 @@
 """Public booking API for the customer website (no login, rate limited).
 
-Flow: list branches -> availability for a date & party size -> hold a slot (5 minutes,
-table allocated server-side) -> confirm with contact details. The customer never sees
-table information. Holds are addressed by an unguessable UUID plus a secret token
-returned only to the browser that created the hold.
+Flow: list branches -> availability for a date & party size (each time with the seats still
+free) -> hold a slot (5 minutes) -> confirm with contact details.
+
+Customers choose only the date, time, stay and party size. Tables are allocated entirely by
+the backend (the branch's allocation strategy, under the booking lock protocol) and are never
+shown to or chosen by customers: a request naming a table is refused. Staff see and change
+allocations in the admin portal. Holds are addressed by an unguessable UUID plus a secret
+token returned only to the browser that created the hold.
 """
 
+import uuid
+
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -30,36 +37,63 @@ class PublicView(APIView):
     throttle_scope = "public_availability"
 
 
-def public_branch(slug: str) -> Branch:
-    return get_object_or_404(Branch.objects.active(), slug=slug)
+#: URL key meaning "the branch this website serves" (settings.WEBSITE_BRANCH_CODE).
+DEFAULT_BRANCH_KEY = "default"
+
+
+def public_branch(key: str) -> Branch:
+    """The active branch a public URL names. Unknown or archived -> 404.
+
+    - ``default``: the website's branch, chosen in one place by settings.WEBSITE_BRANCH_CODE
+      (currently single-branch: Redhill). The website needs no branch id of its own.
+    - a branch id (the public UUID the admin portal sends as X-Branch-ID) or a slug: still
+      accepted, so per-branch websites can address their branch directly again later.
+    """
+    if key == DEFAULT_BRANCH_KEY:
+        return get_object_or_404(Branch.objects.active(), code__iexact=settings.WEBSITE_BRANCH_CODE)
+    try:
+        return get_object_or_404(Branch.objects.active(), public_id=uuid.UUID(key))
+    except ValueError:
+        return get_object_or_404(Branch.objects.active(), slug=key)
+
+
+def branch_payload(branch: Branch) -> dict:
+    settings = get_settings(branch)
+    return {
+        "id": str(branch.public_id),
+        "slug": branch.slug,
+        "name": branch.name,
+        "address_line1": branch.address_line1,
+        "address_line2": branch.address_line2,
+        "city": branch.city,
+        "region": branch.region,
+        "postal_code": branch.postal_code,
+        "phone": branch.phone,
+        "email": branch.email,
+        "timezone": branch.timezone,
+        "online_booking_enabled": settings.online_booking_enabled,
+        "min_guests": settings.min_guests,
+        "max_online_guests": settings.max_online_guests,
+        "max_advance_days": settings.max_advance_days,
+        "cancellation_policy": settings.cancellation_policy,
+    }
 
 
 class PublicBranchListView(PublicView):
     def get(self, request):
-        data = []
-        for branch in Branch.objects.active():
-            settings = get_settings(branch)
-            data.append(
-                {
-                    "slug": branch.slug,
-                    "name": branch.name,
-                    "city": branch.city,
-                    "region": branch.region,
-                    "phone": branch.phone,
-                    "timezone": branch.timezone,
-                    "online_booking_enabled": settings.online_booking_enabled,
-                    "min_guests": settings.min_guests,
-                    "max_online_guests": settings.max_online_guests,
-                    "max_advance_days": settings.max_advance_days,
-                    "cancellation_policy": settings.cancellation_policy,
-                }
-            )
-        return Response(data)
+        return Response([branch_payload(branch) for branch in Branch.objects.active()])
+
+
+class PublicBranchDetailView(PublicView):
+    """One branch's booking settings, for that branch's own website."""
+
+    def get(self, request, branch):
+        return Response(branch_payload(public_branch(branch)))
 
 
 class PublicAvailabilityView(PublicView):
-    def get(self, request, slug):
-        branch = public_branch(slug)
+    def get(self, request, branch):
+        branch = public_branch(branch)
         settings = get_settings(branch)
         guests = q_int(request, "guests", lo=1, hi=200)
         if guests is None:
@@ -98,8 +132,8 @@ class PublicAvailabilityView(PublicView):
 class PublicHoldCreateView(PublicView):
     throttle_scope = "public_booking"
 
-    def post(self, request, slug):
-        branch = public_branch(slug)
+    def post(self, request, branch):
+        branch = public_branch(branch)
         ser = s.PublicHoldSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         key = request.headers.get("Idempotency-Key") or None

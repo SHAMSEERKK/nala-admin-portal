@@ -27,6 +27,7 @@ import { useBranchQuery } from "@/hooks/useBranchQuery";
 import { useAuth } from "@/providers/auth-context";
 import { useBranch } from "@/providers/branch-context";
 import { firstNameOf, greetingFor } from "@/utils/user";
+import { formatMoney } from "@/utils/money";
 
 /**
  * Branch dashboard. Everything comes from the branch-scoped summary endpoint for the
@@ -74,16 +75,23 @@ export function DashboardPage() {
         </p>
       </div>
 
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Key metrics"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <KpiCard
-          label="Total Revenue"
+          label="Orders value today"
           icon={Wallet}
-          value={metrics?.revenue_today ?? null}
+          value={
+            metrics?.revenue_today == null
+              ? null
+              : formatMoney(metrics.revenue_today, activeBranch.currency)
+          }
           source="Order Management"
           loading={loading}
         />
         <KpiCard
-          label="Total Orders"
+          label="Orders today"
           icon={ShoppingBag}
           value={metrics?.orders_today ?? null}
           source="Order Management"
@@ -109,7 +117,7 @@ export function DashboardPage() {
         <DiningOverview />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Revenue Overview" description="Sales performance over time" />
           <div className="relative m-5 h-56 overflow-hidden rounded-lg bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_43px,var(--color-line)_44px)]">
@@ -132,7 +140,7 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader title="Recent Orders" description={`Latest orders at ${activeBranch.name}`} />
           <EmptyState
