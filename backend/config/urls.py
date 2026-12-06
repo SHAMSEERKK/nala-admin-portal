@@ -6,6 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.core.views import HealthView
 from apps.dining.api.urls import public_urlpatterns as dining_public
+from apps.events.api.urls import public_urlpatterns as events_public
 from apps.orders.api.urls import public_urlpatterns as orders_public
 
 # API layout:
@@ -20,11 +21,13 @@ admin_api_v1 = [
     path("menu/", include("apps.menu.api.urls")),
     path("orders/", include("apps.orders.api.urls")),
     path("inventory/", include("apps.inventory.api.urls")),
+    path("events/", include("apps.events.api.urls")),
 ]
 
 public_api_v1 = [
     path("", include((dining_public, "public-dining"))),
     path("", include((orders_public, "public-orders"))),
+    path("", include((events_public, "public-events"))),
 ]
 
 urlpatterns = [

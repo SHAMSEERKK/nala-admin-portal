@@ -28,6 +28,12 @@ const pages: Record<string, RouteObject["lazy"]> = {
     import("@/features/orders/pages/OrdersPage").then((m) => ({
       Component: m.CancelledOrdersPage,
     })),
+  "/events/all": () =>
+    import("@/features/events/pages/EventsPage").then((m) => ({ Component: m.EventsPage })),
+  "/events/bookings": () =>
+    import("@/features/events/pages/EventBookingsPage").then((m) => ({
+      Component: m.EventBookingsPage,
+    })),
   "/menu/categories": () =>
     import("@/features/menu/pages/CategoriesPage").then((m) => ({ Component: m.CategoriesPage })),
   "/menu/products": () =>
