@@ -17,6 +17,7 @@ from apps.dining.api.public import PublicView, public_branch
 from apps.events import services
 from apps.events.api.serializers import BookingCreateSerializer
 from apps.events.models import BookingSource, Event, EventStatus
+from apps.events.notifications import queue_booking_confirmation, queue_staff_alert_for
 
 
 def _money(value) -> str | None:
@@ -131,6 +132,9 @@ class PublicEventBookingView(PublicView):
             idempotency_key=f"public:{key}" if key else None,
         )
         tz = ZoneInfo(event.branch.timezone)
+        if created:
+            queue_booking_confirmation(booking)
+            queue_staff_alert_for(booking)
         return Response(
             {
                 "reference": booking.reference,

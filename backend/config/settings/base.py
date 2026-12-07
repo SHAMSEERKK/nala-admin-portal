@@ -303,6 +303,11 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", default=False)
 EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", default=15)
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", default="NALA <orders@nala.restaurant>")
 
+#: Where new-booking alerts go when a branch has no email of its own (comma-separated).
+BOOKING_ALERT_EMAILS = env_list("BOOKING_ALERT_EMAILS", default=[])
+#: The admin portal, for links in staff alerts (blank: no link).
+ADMIN_PORTAL_URL = env_str("ADMIN_PORTAL_URL", default="")
+
 # The customer website (fallback when a branch has no website_url of its own). Order tracking
 # links in emails point here; production requires https.
 CUSTOMER_SITE_URL = env_str("CUSTOMER_SITE_URL", default="http://localhost:3000")

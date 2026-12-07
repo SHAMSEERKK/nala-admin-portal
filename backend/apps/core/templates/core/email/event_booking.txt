@@ -1,0 +1,18 @@
+{% autoescape off %}See you there{% if first_name %}, {{ first_name }}{% endif %}.
+
+Your booking for {{ event.title }} at NALA {{ branch.name }} is confirmed.
+
+Reference: {{ booking.reference }}
+Event:     {{ event.title }}
+Date:      {{ when }}
+{% if arrive %}Arrive at: {{ arrive }}
+{% endif %}Booking:   {{ what }}
+Total:     {{ total }}
+{% if booking.special_requests %}
+Your requests: {{ booking.special_requests }}
+{% endif %}{% if paid %}
+Payment: pay at the venue on the night.
+{% endif %}
+To change or cancel,{% if branch.phone %} call {{ branch.name }} on {{ branch.phone }}{% else %} reply to this email{% endif %}.
+{% if branch_address %}NALA {{ branch.name }}, {{ branch_address }}{% endif %}
+{% endautoescape %}

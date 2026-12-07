@@ -328,3 +328,77 @@ def test_table_type_with_bookings_cannot_be_removed(admin):
     res = admin.patch(f"{ADMIN}/{event['id']}/", {"table_types": []}, format="json")
     assert res.status_code == 400
     assert "table_types" in res.data
+
+
+# --- emails ------------------------------------------------------------------------------
+
+
+def test_online_booking_emails_the_guest_once(admin, public, django_capture_on_commit_callbacks):
+    from django.core import mail
+
+    client, url = public
+    event = publish(admin, make_event(admin))
+    body = {"kind": "tickets", "quantity": 2, **guest(customer_email="sam@example.com")}
+    for _ in range(2):  # the same request twice: one booking, one email
+        with django_capture_on_commit_callbacks(execute=True):
+            res = client.post(
+                f"{url}/{event['slug']}/bookings/", body, format="json", HTTP_IDEMPOTENCY_KEY="e1"
+            )
+    assert len(mail.outbox) == 1
+    email = mail.outbox[0]
+    reference = res.json()["reference"]
+    assert email.to == ["sam@example.com"]
+    assert "Bollywood Party Night" in email.subject and reference in email.subject
+    assert "2 tickets" in email.body and "£20.00" in email.body
+    assert "Sunday 20 December 2026" in email.body
+    assert "pay at the venue" in email.alternatives[0][0]
+
+
+def test_booking_without_email_sends_nothing(admin, public, django_capture_on_commit_callbacks):
+    from django.core import mail
+
+    client, url = public
+    event = publish(admin, make_event(admin, pricing="free", ticket_price=None, table_types=[]))
+    with django_capture_on_commit_callbacks(execute=True):
+        res = client.post(
+            f"{url}/{event['slug']}/bookings/", {"kind": "tickets", **guest()}, format="json"
+        )
+    assert res.status_code == 201
+    assert mail.outbox == []
+
+
+def test_restaurant_gets_an_alert_for_each_online_booking(
+    admin, public, branch, django_capture_on_commit_callbacks
+):
+    from django.core import mail
+
+    branch.email = "redhill@example.com"
+    branch.save(update_fields=["email"])
+    client, url = public
+    event = publish(admin, make_event(admin))
+    body = {"kind": "tickets", "quantity": 2, **guest(customer_email="sam@example.com")}
+    with django_capture_on_commit_callbacks(execute=True):
+        res = client.post(f"{url}/{event['slug']}/bookings/", body, format="json")
+    reference = res.json()["reference"]
+    alert = next(m for m in mail.outbox if m.to == ["redhill@example.com"])
+    assert len(mail.outbox) == 2  # the guest's confirmation and the restaurant's alert
+    assert "New event booking" in alert.subject and reference in alert.subject
+    assert alert.reply_to == ["sam@example.com"]
+    assert "07123 456789" in alert.body and "2 tickets" in alert.body
+
+
+def test_alert_falls_back_to_the_configured_inbox(
+    admin, public, settings, django_capture_on_commit_callbacks
+):
+    from django.core import mail
+
+    settings.BOOKING_ALERT_EMAILS = ["owner@example.com"]
+    client, url = public
+    event = publish(admin, make_event(admin))
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(
+            f"{url}/{event['slug']}/bookings/", {"kind": "tickets", **guest()}, format="json"
+        )
+    # No guest email: only the alert, which says so.
+    assert [m.to for m in mail.outbox] == [["owner@example.com"]]
+    assert "Not given" in mail.outbox[0].body and mail.outbox[0].reply_to == []
