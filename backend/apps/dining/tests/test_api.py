@@ -466,3 +466,47 @@ def test_public_api_accepts_idempotency_key_from_the_customer_website(api_client
     assert response.status_code == 200
     allowed = response["access-control-allow-headers"]
     assert "idempotency-key" in allowed and "content-type" in allowed
+
+
+def test_public_booking_emails_the_guest_once(
+    frozen, api_client, setup_branch, django_capture_on_commit_callbacks
+):
+    from django.core import mail
+
+    branch = setup_branch["branch"]
+    branch.email = "restaurant@example.com"
+    branch.save(update_fields=["email"])
+    avail = api_client.get(
+        f"{PUBLIC}/branches/{branch.slug}/availability/", {"date": TODAY, "guests": 2}
+    )
+    slot = next(s for s in avail.json()["slots"] if s["available"])
+    body = api_client.post(
+        f"{PUBLIC}/branches/{branch.slug}/holds/",
+        {"start_at": slot["start_at"], "guest_count": 2},
+        format="json",
+    ).json()
+    details = {
+        "hold_token": body["hold_token"],
+        "customer_name": "Priya Shah",
+        "customer_phone": "07700 900123",
+        "customer_email": "priya@example.com",
+    }
+    with django_capture_on_commit_callbacks(execute=True):
+        first = api_client.post(
+            f"{PUBLIC}/holds/{body['hold_id']}/confirm/", details, format="json"
+        )
+    with django_capture_on_commit_callbacks(execute=True):
+        again = api_client.post(
+            f"{PUBLIC}/holds/{body['hold_id']}/confirm/", details, format="json"
+        )
+    assert first.status_code == again.status_code == 200
+    assert len(mail.outbox) == 2  # guest + restaurant; the repeated submit sends nothing
+    email = next(m for m in mail.outbox if m.to == ["priya@example.com"])
+    alert = next(m for m in mail.outbox if m.to == ["restaurant@example.com"])
+    assert "New table booking" in alert.subject and alert.reply_to == ["priya@example.com"]
+    assert "07700 900123" in alert.body and "Confirmed" in alert.body
+    reference = first.json()["reference"]
+    assert email.to == ["priya@example.com"]
+    assert reference in email.subject and "Your table is booked" in email.subject
+    assert "Priya" in email.body and reference in email.body and "Guests:    2" in email.body
+    assert reference in email.alternatives[0][0]

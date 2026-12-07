@@ -638,6 +638,11 @@ def _confirm_hold_locked(
         res.save(update_fields=["hold_expires_at", "updated_at"])
     else:
         set_status(res, S.CONFIRMED, reason="Confirmed online")
+    # Only here, the first confirmation: a repeated submit returns early and sends nothing.
+    from apps.dining.notifications import queue_reservation_email, queue_staff_alert_for
+
+    queue_reservation_email(res)
+    queue_staff_alert_for(res)
     return res
 
 

@@ -16,6 +16,7 @@ import { DurationSelect, ScheduleLine } from "@/features/dining/components/SlotF
 import { slotOptionLabel } from "@/features/dining/slotLabels";
 import { TablePicker } from "@/features/dining/components/TablePicker";
 import { useDiningMutation, useDiningQuery } from "@/features/dining/hooks/useDining";
+import { BOOKING_MODES, type BookingMode } from "@/features/events/labels";
 import type { ReservationDetail, Slot, TableAvailability } from "@/features/dining/types";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
@@ -68,11 +69,11 @@ function resolveChoice(
 export function WalkInForm({
   onClose,
   onCreated,
-  onSwitchToReservation,
+  onSwitch,
 }: {
   onClose: () => void;
   onCreated: (reservation: ReservationDetail) => void;
-  onSwitchToReservation: () => void;
+  onSwitch: (mode: BookingMode) => void;
 }) {
   const { activeBranch } = useBranch();
   const tz = activeBranch.timezone;
@@ -236,16 +237,13 @@ export function WalkInForm({
           submit(Boolean(slot?.seatable_now));
         }}
       >
-        <SegmentedTabs<"booking" | "walk_in">
+        <SegmentedTabs<BookingMode>
           label="Booking type"
           value="walk_in"
           onChange={(m) => {
-            if (m === "booking") onSwitchToReservation();
+            if (m !== "walk_in") onSwitch(m);
           }}
-          options={[
-            { value: "booking", label: "Reservation" },
-            { value: "walk_in", label: "Walk-in" },
-          ]}
+          options={BOOKING_MODES}
         />
 
         {error && !isConflict && Object.keys(fe).length === 0 && (

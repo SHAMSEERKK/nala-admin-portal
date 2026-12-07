@@ -47,6 +47,7 @@ LOCAL_APPS = [
     "apps.menu",
     "apps.orders",
     "apps.inventory",
+    "apps.events",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -190,6 +191,7 @@ REST_FRAMEWORK = {
         # Public (customer website) booking API.
         "public_availability": env_str("PUBLIC_AVAILABILITY_THROTTLE_RATE", default="60/min"),
         "public_booking": env_str("PUBLIC_BOOKING_THROTTLE_RATE", default="10/min"),
+        "public_event_booking": env_str("PUBLIC_EVENT_BOOKING_THROTTLE_RATE", default="10/min"),
         # Public (customer website) online ordering.
         "public_order": env_str("PUBLIC_ORDER_THROTTLE_RATE", default="10/min"),
         "public_tracking": env_str("PUBLIC_TRACKING_THROTTLE_RATE", default="30/min"),
@@ -300,6 +302,11 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=False)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", default=False)
 EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", default=15)
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", default="NALA <orders@nala.restaurant>")
+
+#: Where new-booking alerts go when a branch has no email of its own (comma-separated).
+BOOKING_ALERT_EMAILS = env_list("BOOKING_ALERT_EMAILS", default=[])
+#: The admin portal, for links in staff alerts (blank: no link).
+ADMIN_PORTAL_URL = env_str("ADMIN_PORTAL_URL", default="")
 
 # The customer website (fallback when a branch has no website_url of its own). Order tracking
 # links in emails point here; production requires https.

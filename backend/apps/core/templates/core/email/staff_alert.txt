@@ -1,0 +1,12 @@
+{% autoescape off %}{{ headline }}
+
+{{ intro }}
+
+{% for label, value in rows %}{{ label }}: {{ value }}
+{% endfor %}{% if requests %}
+Guest requests: {{ requests }}
+{% endif %}{% if admin_url %}
+Open in admin: {{ admin_url }}{{ admin_path }}
+{% endif %}
+Booked on the website. Reply to this email to write to the guest{% if not guest_email %} (they gave no email: call them){% endif %}.
+{% endautoescape %}

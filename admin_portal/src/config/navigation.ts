@@ -12,6 +12,7 @@
 import {
   Armchair,
   Boxes,
+  CalendarHeart,
   CalendarDays,
   ChartColumn,
   // ChefHat, // icon of a hidden menu (2026-12-02)
@@ -138,6 +139,17 @@ const sections: NavSection[] = [
           ["timeline", "Reservation Timeline"],
           ["pending", "Pending Approval"],
           ["walk-in", "Walk-in & Phone"],
+        ]),
+      },
+      {
+        id: "events",
+        label: "Events",
+        icon: CalendarHeart,
+        path: "/events",
+        description: "Live music, party nights and special days: tickets, tables and bookings.",
+        children: children("/events", [
+          ["all", "All Events"],
+          ["bookings", "Event Bookings"],
         ]),
       },
       {
