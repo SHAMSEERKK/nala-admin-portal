@@ -94,6 +94,7 @@ function StocktakeList({ onOpen }: { onOpen: (id: string) => void }) {
 
   const startButton = (
     <Button
+      allow="inventory.manage_stocktakes"
       icon={<Plus className="size-4" aria-hidden="true" />}
       onClick={() => {
         setStarting(true);
@@ -495,6 +496,7 @@ function DraftSheet({
           awaiting review is not part of the system quantity. Leave a line empty to skip it.
         </p>
         <Button
+          allow="inventory.manage_stocktakes"
           variant="ghost"
           className="text-danger-700"
           onClick={() => {
@@ -504,6 +506,7 @@ function DraftSheet({
           Cancel stocktake
         </Button>
         <Button
+          allow="inventory.manage_stocktakes"
           variant="secondary"
           loading={save.isPending}
           icon={<Save className="size-4" aria-hidden="true" />}
@@ -515,6 +518,7 @@ function DraftSheet({
           Save draft
         </Button>
         <Button
+          allow="inventory.manage_stocktakes"
           onClick={() => {
             if (validate()) setConfirm("complete");
           }}

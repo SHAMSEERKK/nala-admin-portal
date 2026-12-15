@@ -22,6 +22,8 @@ import { ListSkeleton } from "@/features/dining/components/config/ListSkeleton";
 import { SeatsBar, SlotStatusBadge } from "@/features/dining/components/config/SlotStatusBadge";
 import { useDiningQuery } from "@/features/dining/hooks/useDining";
 import { useBranch } from "@/providers/branch-context";
+import type { Permission } from "@/config/permissions";
+import { useAllowed } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 import { addDays, formatDay, formatTime, localTime, todayIn } from "@/utils/datetime";
 
@@ -33,13 +35,17 @@ function ActionLink({
   children,
   label,
   tone = "default",
+  allow,
 }: {
   to: string;
   icon: ReactNode;
   children: ReactNode;
   label: string;
   tone?: "default" | "danger";
+  allow?: Permission;
 }) {
+  const allowed = useAllowed(allow);
+  if (!allowed) return null;
   return (
     <Link
       to={to}
@@ -274,6 +280,7 @@ export function TimeSlotsPage() {
                           </ActionLink>
                           {!slot.passed && (
                             <ActionLink
+                              allow="dining.create_reservations"
                               to={`/reservations/all?new=1&start=${start}`}
                               label={`Manual add ${range}`}
                               icon={<UserPlus className="size-3.5" aria-hidden="true" />}
@@ -283,6 +290,7 @@ export function TimeSlotsPage() {
                           )}
                           {!slot.passed && slot.status !== "open" && (
                             <ActionLink
+                              allow="dining.confirm_reservations"
                               to={`/reservations/all?new=1&override=1&start=${start}`}
                               label={`Force override ${range}`}
                               tone="danger"

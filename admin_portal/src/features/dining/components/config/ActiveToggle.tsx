@@ -1,3 +1,5 @@
+import type { Permission } from "@/config/permissions";
+import { useAllowed } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 
 /** Compact on/off switch for list rows; the accessible name says what it controls. */
@@ -6,19 +8,23 @@ export function ActiveToggle({
   label,
   disabled,
   onChange,
+  allow,
 }: {
   checked: boolean;
   label: string;
   disabled?: boolean;
   onChange: (value: boolean) => void;
+  /** Read-only for people without this permission at the active branch. */
+  allow?: Permission;
 }) {
+  const allowed = useAllowed(allow);
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
+      disabled={disabled === true || !allowed}
       onClick={() => {
         onChange(!checked);
       }}

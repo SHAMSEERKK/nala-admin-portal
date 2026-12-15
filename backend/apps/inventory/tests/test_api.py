@@ -4,26 +4,12 @@ through the admin inventory API (PostgreSQL)."""
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth.models import Permission
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.inventory.models import BranchItemSetting, StockBatch
 from apps.inventory.tests.conftest import BASE, NOW, TODAY, client_for, days, receive
 
 pytestmark = pytest.mark.django_db
-
-
-def staff_client(api_client, django_user_model, branch, *codenames):
-    user = django_user_model.objects.create_user(
-        email="chef@nala.test", password="x-pass-123", is_staff=True
-    )
-    for code in codenames:
-        user.user_permissions.add(Permission.objects.get(codename=code))
-    token = RefreshToken.for_user(user).access_token
-    api_client.credentials(
-        HTTP_AUTHORIZATION=f"Bearer {token}", HTTP_X_BRANCH_ID=str(branch.public_id)
-    )
-    return api_client
 
 
 # --- access ----------------------------------------------------------------------------
@@ -36,13 +22,8 @@ def test_requires_branch_header(api_client, admin_user, branch):
     assert response.status_code == 400
 
 
-def test_staff_without_permission_is_refused(api_client, django_user_model, branch, monkeypatch):
-    # Branch access for non-superusers arrives with Roles & Permissions; grant it here so
-    # the permission layer is what refuses.
-    from apps.branches.models import BranchQuerySet
-
-    monkeypatch.setattr(BranchQuerySet, "accessible_to", lambda self, user: self.active())
-    client = staff_client(api_client, django_user_model, branch, "view_inventory")
+def test_staff_without_permission_is_refused(api_client, staff_with, branch):
+    client = client_for(api_client, staff_with(branch, "inventory.view_inventory"), branch)
     assert client.get(f"{BASE}/items/").status_code == 200
     response = client.post(f"{BASE}/items/", {"name": "Milk", "unit": "l"}, format="json")
     assert response.status_code == 403

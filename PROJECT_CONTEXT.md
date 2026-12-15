@@ -92,7 +92,7 @@ Logout: POST logout/ (blacklists refresh) → clear memory + query cache
 ```
 - Access token lasts 15 min and the refresh token 7 days; refresh tokens rotate and are blacklisted after use. Login is throttled to 5/min, refresh to 120/min.
 - Only **active + `is_staff`** users can enter. All login failures return the same message.
-- **No RBAC yet:** a Super Admin has every `dining.*` permission. Other staff see "No branch access".
+- **Access control:** roles per branch, staff accounts and audit log ([docs/architecture/rbac.md](docs/architecture/rbac.md)). Superusers are for emergencies; give people roles under Users & Permissions → Staff.
 
 ### 3.2 Branch context ([branch-context.md](docs/architecture/branch-context.md))
 
@@ -261,7 +261,7 @@ Celery beat `expire_stale_holds` runs every 60 s (housekeeping only; availabilit
 
 | Area | State |
 |---|---|
-| Roles & Permissions / per-user branch assignment | Not built; only Super Admin works. `navigation.ts` `permission` is reserved; `accessible_to()` is the hook |
+| Roles & Permissions / per-user branch assignment | Built: `apps/accounts/rbac.py` (catalogue), `access.py` (checks), `staff.py` (rules). Portal: `useAccess()`, `navigation.ts` permissions, `allow` on buttons |
 | Branch Management CRUD | Not built; branches are seeded only, and address/phone/email are blank |
 | Orders, Kitchen Display, Delivery, Menu, Inventory, Wastage, Employees, Customers, Finance, Reports, Marketing, Settings, Audit Logs UI | **Placeholders** (DB design exists in `database.md`) |
 | Notifications (email/SMS/WhatsApp) | Not built; no provider decided. The outbox pattern is planned |
@@ -289,7 +289,7 @@ provider.
    works for local `npm` but differs from CI. Use Node 26 locally for parity.
 4. **Weak dev credentials** (`nalaadmin@gmail.com` / `123`) are guarded against production, but never deploy with
    `.env.example` values.
-5. **RBAC is the next blocker for real staff use.** Until then, everyone who works must be a superuser.
+5. **Every new admin view needs a permission.** Views that declare none are refused; see rbac.md section 8.
 6. **The public API is unused** while the web app is paused. Wiring the marketing site to it (§3.7) gives real
    bookings with little new backend work.
 7. The OpenAPI schema covers only auth/branches/dashboard. Annotating the dining views with drf-spectacular would

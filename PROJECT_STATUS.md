@@ -12,7 +12,8 @@ Last updated: 2026-12-02 (inventory, expiry tracking & wastage)
 | 3d | Dynamic schedules, calendar overrides, booking rules, gap-aware engine (admin portal + backend) | ✅ Complete (verified, see below) |
 | 3e | Customer table choice, website booking integration, real-world scenario suite | ✅ Complete (verified, see below) |
 | 4 | Inventory, expiry tracking & wastage (admin portal + backend) | ✅ Complete (verified, see below) |
-| 4+ | Other modules (Branch Management CRUD, roles & permissions, menu, orders, …); customer web app redesign | ⏳ Waiting for instructions |
+| 5 | Roles & permissions per branch, staff accounts, audit log (admin portal + backend); see docs/architecture/rbac.md | ✅ Built on `feature/rbac`, awaiting acceptance |
+| 4+ | Other modules (Branch Management CRUD, …); customer web app redesign | ⏳ Waiting for instructions |
 
 ## Phase 4b: Automatic expiry waste, per-purchase report, simpler forms (2026-12-02)
 

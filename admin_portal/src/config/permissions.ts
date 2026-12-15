@@ -1,0 +1,53 @@
+/**
+ * Permission codes the portal checks. They mirror backend/apps/accounts/rbac.py, which is
+ * the source of truth and enforces them on every request; here they only decide what to
+ * show (docs/architecture/rbac.md).
+ */
+export const ALL_PERMISSIONS = [
+  "dashboard.view_dashboard",
+  "dashboard.view_sales",
+  "orders.view_orders",
+  "orders.view_order_customers",
+  "orders.view_order_amounts",
+  "orders.accept_orders",
+  "orders.update_preparation",
+  "orders.dispatch_orders",
+  "orders.cancel_orders",
+  "orders.edit_orders",
+  "orders.manage_order_settings",
+  "dining.view_reservations",
+  "dining.create_reservations",
+  "dining.confirm_reservations",
+  "dining.cancel_reservations",
+  "dining.reassign_reservations",
+  "dining.reschedule_reservations",
+  "dining.view_tables",
+  "dining.manage_tables",
+  "dining.archive_tables",
+  "dining.manage_combinations",
+  "dining.manage_blocks",
+  "dining.manage_booking_settings",
+  "menu.view_menu",
+  "menu.update_availability",
+  "menu.manage_menu",
+  "menu.delete_menu",
+  "inventory.view_inventory",
+  "inventory.receive_stock",
+  "inventory.record_usage",
+  "inventory.record_waste",
+  "inventory.adjust_stock",
+  "inventory.manage_stocktakes",
+  "inventory.manage_catalogue",
+  "inventory.view_inventory_reports",
+  "inventory.manage_inventory_settings",
+  "branches.view_profile",
+  "branches.manage_profile",
+  "staff.view_staff",
+  "staff.manage_staff",
+  "staff.deactivate_staff",
+  "roles.view_roles",
+  "roles.manage_roles",
+  "audit.view_audit_log",
+] as const;
+
+export type Permission = (typeof ALL_PERMISSIONS)[number];

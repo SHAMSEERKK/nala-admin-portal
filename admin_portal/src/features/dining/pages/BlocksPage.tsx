@@ -82,6 +82,7 @@ export function BlocksPage() {
         description={`Temporarily take tables out of service at ${activeBranch.name}. Times are shown in ${tz}.`}
         actions={
           <Button
+            allow="dining.manage_blocks"
             icon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               setCreating(true);
@@ -184,6 +185,7 @@ export function BlocksPage() {
                         <td className="px-5 py-2 text-right">
                           {(status === "active" || status === "scheduled") && (
                             <IconButton
+                              allow="dining.manage_blocks"
                               label={`Unblock ${block.table.code}`}
                               className="ml-auto"
                               onClick={() => {

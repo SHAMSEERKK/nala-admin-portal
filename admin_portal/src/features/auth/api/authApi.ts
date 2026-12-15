@@ -19,6 +19,15 @@ export async function fetchCurrentUser(): Promise<AdminUser> {
   return data;
 }
 
+/** Changes the signed-in person's password and signs out their other sessions. */
+export async function changePassword(body: {
+  current_password: string;
+  new_password: string;
+}): Promise<void> {
+  const { data } = await apiClient.post<{ access: string }>(`${AUTH}/password/`, body);
+  accessTokenStore.set(data.access);
+}
+
 /**
  * Restores a session after a page load using the HttpOnly refresh cookie.
  * Resolves to null when there is no valid session (not an error).

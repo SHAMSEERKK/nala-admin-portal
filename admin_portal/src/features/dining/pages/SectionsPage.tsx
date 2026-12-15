@@ -53,7 +53,11 @@ export function SectionsPage() {
         title="Seating Areas"
         description={`Group tables into areas such as Indoor, Outdoor, Family area or VIP at ${activeBranch.name}.`}
         actions={
-          <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+          <Button
+            allow="dining.manage_tables"
+            icon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={openCreate}
+          >
             Add seating area
           </Button>
         }
@@ -75,7 +79,11 @@ export function SectionsPage() {
             title="No seating areas yet"
             description="Create your first area, for example Indoor or Outdoor, then add tables to it."
             action={
-              <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+              <Button
+                allow="dining.manage_tables"
+                icon={<Plus className="size-4" aria-hidden="true" />}
+                onClick={openCreate}
+              >
                 Add seating area
               </Button>
             }
@@ -132,6 +140,7 @@ export function SectionsPage() {
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="dining.manage_tables"
                           label={`Edit ${section.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", section });
@@ -140,6 +149,7 @@ export function SectionsPage() {
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="dining.manage_tables"
                           label={`Archive ${section.name}`}
                           tone="danger"
                           onClick={() => {

@@ -25,6 +25,7 @@ import { ScheduleConflictRows } from "@/features/dining/components/config/Schedu
 import { SOURCE_LABEL } from "@/features/dining/components/config/schedule-utils";
 import { useDiningMutation, useDiningQuery } from "@/features/dining/hooks/useDining";
 import type { ClosureKind, ScheduleClosureItem } from "@/features/dining/types";
+import { useAccess } from "@/providers/access-context";
 import { formatDay, localTime } from "@/utils/datetime";
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -46,6 +47,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function DayPanel({ date, today }: { date: string; today: string }) {
+  const canEdit = useAccess().can("dining.manage_booking_settings");
   const day = useDiningQuery(["calendar-day", date], () => fetchCalendarDay(date));
   const [override, setOverride] = useState<OverrideRequest | null>(null);
   const [closureKind, setClosureKind] = useState<ClosureKind | null>(null);
@@ -142,7 +144,7 @@ export function DayPanel({ date, today }: { date: string; today: string }) {
                     </p>
                     {c.reason && <p className="text-muted truncate text-xs">{c.reason}</p>}
                   </div>
-                  {!past && (
+                  {!past && canEdit && (
                     <button
                       type="button"
                       aria-label={`Remove closure ${c.label}`}
@@ -195,8 +197,10 @@ export function DayPanel({ date, today }: { date: string; today: string }) {
 
       <div className="space-y-2 p-5">
         <h3 className="text-muted text-[0.68rem] font-bold tracking-wide uppercase">Actions</h3>
-        {past ? (
-          <p className="text-muted text-sm">Past dates can't be changed.</p>
+        {past || !canEdit ? (
+          <p className="text-muted text-sm">
+            {past ? "Past dates can't be changed." : "You can view the schedule but not change it."}
+          </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <Button

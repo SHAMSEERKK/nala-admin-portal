@@ -19,6 +19,7 @@ import { TableDrawer } from "@/features/dining/components/TableDrawer";
 import { TimelineGrid, TimelineLegend } from "@/features/dining/components/TimelineGrid";
 import { useDiningQuery } from "@/features/dining/hooks/useDining";
 import { useReservationLinks } from "@/features/dining/hooks/useReservationLinks";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import { addDays, formatDay, formatTime, todayIn } from "@/utils/datetime";
 import { guestName } from "@/features/dining/statusStyles";
@@ -76,6 +77,7 @@ export function TimelinePage() {
     [query.data, onlyTable, statuses],
   );
   const isPast = date < today;
+  const { can } = useAccess();
 
   const toggleStatus = (key: StatusFilter) => {
     setStatuses((prev) => {
@@ -94,6 +96,7 @@ export function TimelinePage() {
         description={`${formatDay(date)} · ${activeBranch.name} · times in ${tz}`}
         actions={
           <Button
+            allow="dining.create_reservations"
             icon={<CalendarPlus className="size-4" aria-hidden="true" />}
             onClick={() => {
               newReservation();
@@ -323,7 +326,7 @@ export function TimelinePage() {
             closures={query.data.closures}
             onSelectReservation={openReservation}
             onSelectTable={setTableId}
-            {...(isPast
+            {...(isPast || !can("dining.create_reservations")
               ? {}
               : {
                   onSelectGap: (table: string, start: string) => {

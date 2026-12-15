@@ -24,17 +24,14 @@ class BranchQuerySet(models.QuerySet):
         return self.filter(archived_at__isnull=True)
 
     def accessible_to(self, user):
-        """Branches the user may work in.
+        """Branches the user may work in: all for Super Admins and all-branch roles,
+        otherwise those they hold a role at. No assignment means no branch."""
+        from apps.accounts.access import get_access
 
-        Current policy (until roles & branch assignments exist): Super Admins can access
-        every active branch; any other user can access none. Missing assignments never
-        mean unrestricted access.
-        """
-        if not (user and user.is_authenticated and user.is_active):
-            return self.none()
-        if user.is_superuser:
+        access = get_access(user)
+        if access.all_branches:
             return self.active()
-        return self.none()
+        return self.active().filter(pk__in=access.by_branch)
 
 
 class Branch(PublicIdModel, TimeStampedModel, ArchivableModel):

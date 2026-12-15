@@ -5,7 +5,8 @@ Flow:
 - POST login/    -> access token in the body, refresh token in an HttpOnly cookie
 - POST refresh/  -> rotates the refresh cookie, returns a new access token
 - POST logout/   -> blacklists the refresh token and clears the cookie
-- GET  me/       -> current admin profile (Bearer access token)
+- GET  me/       -> current admin profile and permissions (Bearer access token)
+- POST password/ -> change own password; ends every other session
 """
 
 import logging
@@ -13,13 +14,14 @@ from contextlib import suppress
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
+from django.db import transaction
 from django.middleware.csrf import get_token
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
@@ -32,10 +34,13 @@ from apps.accounts.auth.serializers import (
     AdminLoginResponseSerializer,
     AdminLoginSerializer,
     AdminUserSerializer,
+    ChangePasswordSerializer,
     CsrfTokenSerializer,
 )
 from apps.accounts.models import User
 from apps.accounts.permissions import IsAdminPortalUser, is_admin_portal_user
+from apps.accounts.staff import end_sessions
+from apps.core.models import audit
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +54,12 @@ class AdminLoginThrottle(AnonRateThrottle):
 
 class AdminRefreshThrottle(AnonRateThrottle):
     scope = "admin_refresh"
+
+
+class AdminPasswordThrottle(UserRateThrottle):
+    """Guessing the current password from an unlocked screen is as limited as signing in."""
+
+    scope = "admin_login"
 
 
 class _CookieAuthView(APIView):
@@ -167,3 +178,27 @@ class AdminMeView(APIView):
 
     def get(self, request):
         return Response(AdminUserSerializer(request.user).data)
+
+
+@extend_schema(
+    tags=["admin-auth"], request=ChangePasswordSerializer, responses=AccessTokenSerializer
+)
+class AdminPasswordView(APIView):
+    permission_classes = [IsAdminPortalUser]
+    throttle_classes = [AdminPasswordThrottle]
+
+    def post(self, request):
+        enforce_csrf(request)
+        user = request.user
+        serializer = ChangePasswordSerializer(data=request.data, context={"user": user})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            user.must_change_password = False
+            user.save(update_fields=["password", "must_change_password"])
+            end_sessions(user)
+            audit(user, None, "staff.password_changed", user)
+            refresh = RefreshToken.for_user(user)
+        response = Response({"access": str(refresh.access_token)})
+        set_refresh_cookie(response, str(refresh))
+        return response

@@ -231,6 +231,7 @@ export function BatchesPage() {
                       <td className="px-4 py-2 text-right">
                         {(b.status === "active" || (b.status === "wasted" && b.expired_at)) && (
                           <Button
+                            allow="inventory.record_usage"
                             variant="secondary"
                             className="h-8 px-3 text-xs"
                             icon={<ClipboardCheck className="size-4" aria-hidden="true" />}

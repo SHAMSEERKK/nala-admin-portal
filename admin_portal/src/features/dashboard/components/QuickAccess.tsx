@@ -2,16 +2,19 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router";
 
 import { Card, CardHeader } from "@/components/ui/Card";
-import { navSections } from "@/config/navigation";
-
-const modules = navSections
-  .filter((section) => section.id !== "overview")
-  .flatMap((section) => section.items);
+import { allowedSections } from "@/config/navigation";
+import { useAccess } from "@/providers/access-context";
 
 export function QuickAccess() {
+  const { can } = useAccess();
+  const modules = allowedSections(can)
+    .filter((section) => section.id !== "overview")
+    .flatMap((section) => section.items);
+  if (modules.length === 0) return null;
+
   return (
     <Card>
-      <CardHeader title="Quick access" description="Jump to any module in the portal" />
+      <CardHeader title="Quick access" description="Jump to the modules you can use" />
       <ul className="grid gap-2 p-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {modules.map((item) => {
           const Icon = item.icon;

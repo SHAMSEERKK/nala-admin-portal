@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.orders.models import BranchOrderSettings, Order, OrderStatus
-from apps.orders.services import allowed_next
+from apps.orders.services import STATUS_PERMISSIONS, allowed_next
 from apps.orders.tracking import tracking_state
 
 PHONE = r"^[0-9+()\-\s]{7,20}$"
@@ -22,6 +22,12 @@ class OrderItemSerializer(serializers.Serializer):
 
 
 class OrderListSerializer(serializers.ModelSerializer):
+    """``context["can"]``: the caller's permission codes at the order's branch. Without the
+    matching permission, contact details are blank and amounts null."""
+
+    CONTACT_FIELDS = ("customer_phone", "customer_email", "delivery_address")
+    AMOUNT_FIELDS = ("total", "subtotal", "delivery_fee")
+
     id = serializers.UUIDField(source="public_id", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     item_count = serializers.SerializerMethodField()
@@ -43,6 +49,18 @@ class OrderListSerializer(serializers.ModelSerializer):
             "currency",
             "payment_status",
         ]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "orders.view_order_customers" not in self.context["can"]:
+            data.update({f: "" for f in self.CONTACT_FIELDS if f in data})
+            for n in data.get("notifications", []):
+                n["recipient"] = ""
+        if "orders.view_order_amounts" not in self.context["can"]:
+            data.update({f: None for f in self.AMOUNT_FIELDS if f in data})
+            for line in data.get("items", []):
+                line["unit_price"] = line["line_total"] = None
+        return data
 
     def get_item_count(self, obj: Order) -> int:
         return sum(i.quantity for i in obj.items.all())
@@ -92,7 +110,8 @@ class OrderDetailSerializer(OrderListSerializer):
         ]
 
     def get_allowed_next(self, obj: Order) -> list[str]:
-        return allowed_next(obj)
+        """Next steps this person may take."""
+        return [x for x in allowed_next(obj) if STATUS_PERMISSIONS[x] in self.context["can"]]
 
     def get_notifications(self, obj: Order) -> list[dict]:
         return [

@@ -30,6 +30,7 @@ import {
 } from "@/features/menu/api/menuApi";
 import { useBranchMutation } from "@/hooks/useBranchMutation";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatMoney, parseMoney } from "@/utils/money";
@@ -52,6 +53,7 @@ function priceLabel(item: MenuItem, currency: string): string {
 export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?: boolean }) {
   const { activeBranch } = useBranch();
   const currency = activeBranch.currency;
+  const { can } = useAccess();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [available, setAvailable] = useState(availabilityFocus ? "false" : "");
@@ -79,6 +81,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
   const rows = items.data ?? [];
   const add = (
     <Button
+      allow="menu.manage_menu"
       icon={<Plus className="size-4" aria-hidden="true" />}
       disabled={!categories.data?.length}
       onClick={() => {
@@ -229,7 +232,10 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                         role="switch"
                         aria-checked={item.is_available}
                         aria-label={`${item.name} available`}
-                        disabled={toggle.isPending && toggle.variables.id === item.id}
+                        disabled={
+                          !can("menu.update_availability") ||
+                          (toggle.isPending && toggle.variables.id === item.id)
+                        }
                         onClick={() => {
                           toggle.mutate(item);
                         }}
@@ -248,6 +254,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="menu.manage_menu"
                           label={`Edit ${item.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", item });
@@ -256,6 +263,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="menu.delete_menu"
                           label={`Delete ${item.name}`}
                           tone="danger"
                           onClick={() => {

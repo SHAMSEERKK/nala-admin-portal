@@ -50,6 +50,7 @@ export function CategoriesPage() {
   const nextOrder = rows.reduce((max, c) => Math.max(max, c.display_order + 1), 0);
   const add = (
     <Button
+      allow="menu.manage_menu"
       icon={<Plus className="size-4" aria-hidden="true" />}
       onClick={() => {
         setDialog({ mode: "create" });
@@ -136,6 +137,7 @@ export function CategoriesPage() {
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="menu.manage_menu"
                           label={`Edit ${category.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", category });
@@ -144,6 +146,7 @@ export function CategoriesPage() {
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="menu.delete_menu"
                           label={`Delete ${category.name}`}
                           tone="danger"
                           onClick={() => {

@@ -53,7 +53,11 @@ export function SuppliersPage() {
         title="Suppliers"
         description="Who you buy stock from. Suppliers are shared by all branches."
         actions={
-          <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+          <Button
+            allow="inventory.manage_catalogue"
+            icon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={openCreate}
+          >
             Add supplier
           </Button>
         }
@@ -98,7 +102,11 @@ export function SuppliersPage() {
             }
             action={
               deferred ? undefined : (
-                <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+                <Button
+                  allow="inventory.manage_catalogue"
+                  icon={<Plus className="size-4" aria-hidden="true" />}
+                  onClick={openCreate}
+                >
                   Add supplier
                 </Button>
               )
@@ -148,6 +156,7 @@ export function SuppliersPage() {
                     <td className={`${cell.tdNowrap} py-2`}>
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="inventory.manage_catalogue"
                           label={`Edit ${s.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", supplier: s });
@@ -156,6 +165,7 @@ export function SuppliersPage() {
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="inventory.manage_catalogue"
                           label={`Archive ${s.name}`}
                           tone="danger"
                           onClick={() => {
