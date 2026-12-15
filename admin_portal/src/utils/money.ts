@@ -1,5 +1,6 @@
-/** "£12.50" in the branch's currency. */
-export function formatMoney(amount: string | number, currency: string): string {
+/** "£12.50" in the branch's currency; "—" for an amount the person may not see (null). */
+export function formatMoney(amount: string | number | null, currency: string): string {
+  if (amount === null) return "—";
   const value = typeof amount === "string" ? Number(amount) : amount;
   return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
     Number.isFinite(value) ? value : 0,

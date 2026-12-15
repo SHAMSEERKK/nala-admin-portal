@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsAdminPortalUser
+from apps.accounts.permissions import HasActionPermission, IsAdminPortalUser
 from apps.branches.context import BranchScopedMixin
 from apps.branches.models import Branch
 from apps.branches.serializers import BranchProfileSerializer, BranchSerializer
@@ -32,7 +32,8 @@ class BranchProfileView(BranchScopedMixin, APIView):
     """GET / PATCH the selected branch's contact profile (X-Branch-ID): phone, email, address
     and website. Shown on the customer website; every change is audited."""
 
-    permission_classes = [IsAdminPortalUser]
+    permission_classes = [HasActionPermission]
+    required_permissions = {"GET": "branches.view_profile", "PATCH": "branches.manage_profile"}
 
     def get(self, request):
         return Response(BranchProfileSerializer(request.branch).data)

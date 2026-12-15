@@ -112,6 +112,7 @@ function ReservationsList({ preset }: { preset: Preset }) {
         actions={
           <>
             <Button
+              allow="dining.create_reservations"
               variant="secondary"
               icon={<Footprints className="size-4" aria-hidden="true" />}
               onClick={() => {
@@ -121,6 +122,7 @@ function ReservationsList({ preset }: { preset: Preset }) {
               Walk-in
             </Button>
             <Button
+              allow="dining.create_reservations"
               icon={<CalendarPlus className="size-4" aria-hidden="true" />}
               onClick={() => {
                 newReservation();
@@ -288,6 +290,7 @@ function ReservationsList({ preset }: { preset: Preset }) {
             className="py-14"
             action={
               <Button
+                allow="dining.create_reservations"
                 icon={<CalendarPlus className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   newReservation();

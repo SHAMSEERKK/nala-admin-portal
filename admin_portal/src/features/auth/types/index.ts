@@ -6,6 +6,17 @@ export interface AdminUser {
   is_active: boolean;
   is_staff: boolean;
   is_superuser: boolean;
+  /** Signed in with a temporary password: nothing works until they choose their own. */
+  must_change_password: boolean;
+  access: UserAccess;
+}
+
+/** What this person may do (docs/architecture/rbac.md). */
+export interface UserAccess {
+  /** Permission codes held at every branch. */
+  central: string[];
+  /** By branch id: every code that applies there (central ones included) and role names. */
+  branches: Record<string, { permissions: string[]; roles: string[] }>;
 }
 
 export interface LoginCredentials {

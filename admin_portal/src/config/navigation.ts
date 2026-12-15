@@ -6,8 +6,9 @@
  * spec and the Phase 2 brief. Differences from the brief are listed in
  * docs/architecture/admin-auth.md ("Navigation decisions").
  *
- * `permission` is reserved for the roles & permissions phase; it is not evaluated yet,
- * so every item is visible to every Admin Portal user.
+ * `permission` is what a page needs (at the active branch). It drives the sidebar, the quick
+ * links and the route guard, so the three can't disagree. A child without its own uses the
+ * module's.
  */
 import {
   Armchair,
@@ -31,6 +32,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { Permission } from "@/config/permissions";
+
 export interface NavChild {
   id: string;
   label: string;
@@ -40,6 +43,8 @@ export interface NavChild {
    * still exists (bookmarks and tests keep working). Remove the flag to show it again.
    */
   hidden?: boolean;
+  /** Overrides the module's permission for this page. */
+  permission?: Permission;
 }
 
 export interface NavItem {
@@ -49,8 +54,7 @@ export interface NavItem {
   path: string;
   description: string;
   children?: NavChild[];
-  /** Future RBAC hook; not evaluated in this phase. */
-  permission?: string;
+  permission: Permission;
 }
 
 export interface NavSection {
@@ -62,13 +66,13 @@ export interface NavSection {
 
 function children(
   base: string,
-  entries: [id: string, label: string, options?: { hidden: boolean }][],
+  entries: [id: string, label: string, options?: { hidden?: boolean; permission?: Permission }][],
 ): NavChild[] {
   return entries.map(([id, label, options]) => ({
     id,
     label,
     path: `${base}/${id}`,
-    ...(options?.hidden ? { hidden: true } : {}),
+    ...options,
   }));
 }
 
@@ -87,6 +91,7 @@ const sections: NavSection[] = [
     items: [
       {
         id: "dashboard",
+        permission: "dashboard.view_dashboard",
         label: "Dashboard",
         icon: LayoutDashboard,
         path: "/",
@@ -101,6 +106,7 @@ const sections: NavSection[] = [
     items: [
       {
         id: "orders",
+        permission: "orders.view_orders",
         label: "Order Management",
         icon: ShoppingBag,
         path: "/orders",
@@ -128,6 +134,7 @@ const sections: NavSection[] = [
       // },
       {
         id: "reservations",
+        permission: "dining.view_reservations",
         label: "Dining & Reservations",
         icon: CalendarDays,
         path: "/reservations",
@@ -142,6 +149,7 @@ const sections: NavSection[] = [
       },
       {
         id: "tables",
+        permission: "dining.view_tables",
         label: "Table Management",
         icon: Armchair,
         path: "/tables",
@@ -153,12 +161,16 @@ const sections: NavSection[] = [
           ["seating-areas", "Seating Areas"],
           ["combinations", "Combinations"],
           ["blocks", "Blocks & Maintenance"],
-          ["weekly-schedule", "Weekly Schedule"],
+          ["weekly-schedule", "Weekly Schedule", { permission: "dining.manage_booking_settings" }],
           ["calendar", "Calendar & Overrides"],
-          ["booking-rules", "Booking Rules"],
-          ["booking-settings", "Booking Settings"],
-          ["time-slots", "Slot Occupancy"],
-          ["qr-codes", "QR Code Management"],
+          ["booking-rules", "Booking Rules", { permission: "dining.manage_booking_settings" }],
+          [
+            "booking-settings",
+            "Booking Settings",
+            { permission: "dining.manage_booking_settings" },
+          ],
+          ["time-slots", "Slot Occupancy", { permission: "dining.view_reservations" }],
+          ["qr-codes", "QR Code Management", { permission: "dining.manage_tables" }],
         ]),
       },
       // HIDDEN (2026-12-02): Delivery Management. Uncomment to restore.
@@ -195,6 +207,7 @@ const sections: NavSection[] = [
       // },
       {
         id: "menu",
+        permission: "menu.view_menu",
         label: "Menu Management",
         icon: UtensilsCrossed,
         path: "/menu",
@@ -202,13 +215,14 @@ const sections: NavSection[] = [
         children: children("/menu", [
           ["categories", "Categories"],
           ["products", "Products"],
-          ["modifiers", "Add-ons & Modifiers"],
-          ["branch-pricing", "Branch Pricing"],
+          ["modifiers", "Add-ons & Modifiers", { permission: "menu.manage_menu" }],
+          ["branch-pricing", "Branch Pricing", { permission: "menu.manage_menu" }],
           ["availability", "Product Availability"],
         ]),
       },
       {
         id: "inventory",
+        permission: "inventory.view_inventory",
         label: "Inventory & Stock",
         icon: Boxes,
         path: "/inventory",
@@ -228,6 +242,7 @@ const sections: NavSection[] = [
       },
       {
         id: "wastage",
+        permission: "inventory.view_inventory",
         label: "Expiry & Wastage",
         icon: Recycle,
         path: "/wastage",
@@ -287,6 +302,7 @@ const sections: NavSection[] = [
       // },
       {
         id: "reports",
+        permission: "inventory.view_inventory_reports",
         label: "Reports & Analytics",
         icon: ChartColumn,
         path: "/reports",
@@ -324,31 +340,34 @@ const sections: NavSection[] = [
     items: [
       {
         id: "users",
+        permission: "staff.view_staff",
         label: "Users & Permissions",
         icon: ShieldCheck,
         path: "/users",
         description: "Portal access with role-based permissions and branch assignments.",
         children: children("/users", [
-          ["admins", "Admin Users"],
-          ["roles", "Roles"],
-          ["permissions", "Permissions"],
+          ["admins", "Staff"],
+          ["roles", "Roles", { permission: "roles.view_roles" }],
+          ["permissions", "Permissions", { permission: "roles.view_roles" }],
         ]),
       },
       {
         id: "settings",
+        permission: "branches.view_profile",
         label: "Settings",
         icon: Settings,
         path: "/settings",
         description: "Business rules, integrations, notifications and branch defaults.",
         children: children("/settings", [
           ["general", "General Settings"],
-          ["business", "Business Configuration"],
-          ["notifications", "Notification Settings"],
-          ["integrations", "Integrations"],
+          ["business", "Business Configuration", { permission: "branches.manage_profile" }],
+          ["notifications", "Notification Settings", { permission: "branches.manage_profile" }],
+          ["integrations", "Integrations", { permission: "branches.manage_profile" }],
         ]),
       },
       {
         id: "audit-logs",
+        permission: "audit.view_audit_log",
         label: "Audit Logs",
         icon: ScrollText,
         path: "/audit-logs",
@@ -382,4 +401,33 @@ export function findNavTrail(pathname: string): NavTrail | undefined {
 export function isPathInItem(pathname: string, item: NavItem): boolean {
   if (item.path === "/") return pathname === "/";
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
+}
+
+/** The permission a page needs; undefined for unknown addresses and module addresses. */
+export function pagePermission(pathname: string): Permission | undefined {
+  const trail = findNavTrail(pathname);
+  if (!trail) return undefined;
+  if (trail.child) return trail.child.permission ?? trail.item.permission;
+  // "/orders" only forwards to its first allowed page, which is checked itself.
+  return trail.item.children ? undefined : trail.item.permission;
+}
+
+/** The menu for someone's permissions: only pages they may open, no empty groups. */
+export function allowedSections(can: (permission: Permission) => boolean): NavSection[] {
+  return navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.flatMap((item): NavItem[] => {
+        if (!item.children) return can(item.permission) ? [item] : [];
+        const allowed = visibleChildren(item).filter((c) => can(c.permission ?? item.permission));
+        return allowed.length > 0 ? [{ ...item, children: allowed }] : [];
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
+/** Where to send someone who can't open the dashboard; null when they have no pages. */
+export function firstAllowedPath(can: (permission: Permission) => boolean): string | null {
+  const item = allowedSections(can)[0]?.items[0];
+  return item ? (item.children?.[0]?.path ?? item.path) : null;
 }

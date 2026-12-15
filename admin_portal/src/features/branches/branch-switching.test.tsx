@@ -83,10 +83,13 @@ describe("branch selection", () => {
   it("module pages reflect the selected branch", async () => {
     window.localStorage.setItem(storageKey, redhill.id);
 
-    // a module page that is still a placeholder (Orders, Menu, Settings and Inventory are built)
-    renderApp("/audit-logs");
+    // a module page that is still a placeholder
+    renderApp("/settings/business");
 
-    const heading = await screen.findByRole("heading", { level: 1, name: "Audit Logs" });
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Business Configuration",
+    });
     expect(heading).toBeVisible();
     expect(screen.getByText("Redhill", { selector: "strong" })).toBeInTheDocument();
   });

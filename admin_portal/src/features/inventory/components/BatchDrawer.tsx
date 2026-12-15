@@ -207,6 +207,7 @@ function BatchActions({
     <div className="flex flex-wrap gap-2">
       {(usable || (b.status === "wasted" && b.expired_at)) && (
         <Button
+          allow="inventory.record_usage"
           icon={<ClipboardCheck className="size-4" aria-hidden="true" />}
           onClick={() => {
             onAction("update-usage");
@@ -217,6 +218,7 @@ function BatchActions({
       )}
       {usable && (
         <Button
+          allow="inventory.record_waste"
           variant="secondary"
           icon={<Recycle className="size-4" aria-hidden="true" />}
           onClick={() => {
@@ -227,6 +229,7 @@ function BatchActions({
         </Button>
       )}
       <Button
+        allow="inventory.adjust_stock"
         variant="secondary"
         icon={<SlidersHorizontal className="size-4" aria-hidden="true" />}
         onClick={() => {
@@ -236,6 +239,7 @@ function BatchActions({
         Adjust
       </Button>
       <Button
+        allow="inventory.receive_stock"
         variant="secondary"
         icon={<Pencil className="size-4" aria-hidden="true" />}
         onClick={() => {
@@ -246,6 +250,7 @@ function BatchActions({
       </Button>
       {b.editable_quantity && (
         <Button
+          allow="inventory.receive_stock"
           variant="ghost"
           className="text-danger-700"
           icon={<Ban className="size-4" aria-hidden="true" />}

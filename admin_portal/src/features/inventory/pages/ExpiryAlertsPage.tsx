@@ -56,6 +56,7 @@ export function ExpiryAlertsPage() {
         actions={
           data && (
             <Button
+              allow="inventory.manage_inventory_settings"
               variant="secondary"
               icon={<Settings2 className="size-4" aria-hidden="true" />}
               onClick={() => {
@@ -146,6 +147,7 @@ export function ExpiryAlertsPage() {
                         <td className={cn(cell.td, "text-right")}>
                           <span className="inline-flex justify-end gap-2">
                             <RowAction
+                              allow="inventory.record_usage"
                               label={`Record usage of ${b.item.name} ${b.batch_code}`}
                               icon={<Minus className="size-3.5" aria-hidden="true" />}
                               onClick={() => {
@@ -155,6 +157,7 @@ export function ExpiryAlertsPage() {
                               Record usage
                             </RowAction>
                             <RowAction
+                              allow="inventory.record_waste"
                               label={`Log wastage of ${b.item.name} ${b.batch_code}`}
                               icon={<Recycle className="size-3.5" aria-hidden="true" />}
                               onClick={() => {

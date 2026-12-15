@@ -96,7 +96,11 @@ export function CombinationsPage() {
         title="Combinations"
         description={`Tables that can be joined for larger parties at ${activeBranch.name}. Lower priority numbers are offered first.`}
         actions={
-          <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+          <Button
+            allow="dining.manage_combinations"
+            icon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={openCreate}
+          >
             Add combination
           </Button>
         }
@@ -120,7 +124,11 @@ export function CombinationsPage() {
             title="No combinations yet"
             description="Combine two or more combinable tables, for example T1 + T2, to seat bigger groups."
             action={
-              <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+              <Button
+                allow="dining.manage_combinations"
+                icon={<Plus className="size-4" aria-hidden="true" />}
+                onClick={openCreate}
+              >
                 Add combination
               </Button>
             }
@@ -147,6 +155,7 @@ export function CombinationsPage() {
                     </div>
                   </div>
                   <ActiveToggle
+                    allow="dining.manage_combinations"
                     checked={combo.is_active}
                     label={`Active: ${combo.name}`}
                     disabled={togglingId === combo.id}
@@ -188,6 +197,7 @@ export function CombinationsPage() {
                     )}
                   </div>
                   <IconButton
+                    allow="dining.manage_combinations"
                     label={`Edit ${combo.name}`}
                     onClick={() => {
                       setDialog({ mode: "edit", combination: combo });
@@ -196,6 +206,7 @@ export function CombinationsPage() {
                     <Pencil className="size-4" aria-hidden="true" />
                   </IconButton>
                   <IconButton
+                    allow="dining.manage_combinations"
                     label={`Delete ${combo.name}`}
                     tone="danger"
                     onClick={() => {

@@ -18,6 +18,7 @@ import { TablePicker } from "@/features/dining/components/TablePicker";
 import { WalkInForm } from "@/features/dining/components/WalkInForm";
 import { useDiningMutation, useDiningQuery } from "@/features/dining/hooks/useDining";
 import type { ReservationDetail, Slot } from "@/features/dining/types";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatDay, formatTime, localDate, newIdempotencyKey, todayIn } from "@/utils/datetime";
@@ -108,7 +109,10 @@ function ReservationForm({
   const [email, setEmail] = useState("");
   const [requests, setRequests] = useState("");
   const [notes, setNotes] = useState("");
-  const [overbook, setOverbook] = useState(Boolean(initial.override));
+  const { can } = useAccess();
+  const [overbook, setOverbook] = useState(
+    Boolean(initial.override) && can("dining.confirm_reservations"),
+  );
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -477,17 +481,19 @@ function ReservationForm({
           </div>
         </FormSection>
 
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
-          <SwitchField
-            label="Manager override if full"
-            description="Lets you pick a fully booked time: the booking is accepted as overbooked with no table assigned. It never shares a table."
-            checked={overbook}
-            onChange={(v) => {
-              setOverbook(v);
-              if (!v) resetSelection();
-            }}
-          />
-        </div>
+        {can("dining.confirm_reservations") && (
+          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
+            <SwitchField
+              label="Manager override if full"
+              description="Lets you pick a fully booked time: the booking is accepted as overbooked with no table assigned. It never shares a table."
+              checked={overbook}
+              onChange={(v) => {
+                setOverbook(v);
+                if (!v) resetSelection();
+              }}
+            />
+          </div>
+        )}
 
         <section
           aria-label="Reservation summary"

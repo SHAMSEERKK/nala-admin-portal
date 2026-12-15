@@ -40,7 +40,7 @@ Switching branch, from the sidebar card or the header pill on mobile and the col
 - **Branch-owned data** (orders, reservations, tables, stock, staff, …): add `BranchScopedMixin` to the view and filter with `self.scope_queryset(qs)` or `.filter(branch=request.branch)`. Create records with `branch=request.branch`; never accept `branch` from the request body.
 - **Not branch-owned** (auth, the branch list itself, global menu catalogue, system settings): no mixin needed. The header is sent but ignored.
 - Responses: a missing header returns `400 {"detail": "Select a branch: the X-Branch-ID header is required."}`. A malformed id returns `400`. An unknown, archived or inaccessible branch returns `404 Branch not found.`
-- Authentication and permission checks run **before** the branch lookup.
+- Order: authentication, then the branch (no access is a 404), then the permission **at that branch** (403).
 
 ## Rules for new frontend screens
 
@@ -54,7 +54,7 @@ Switching branch, from the sidebar card or the header pill on mobile and the col
 - **Super Admin:** every active (non-archived) branch.
 - **Any other staff user:** none yet. They see a "No branch access yet" screen.
 
-Branch assignments per user (`user_branch_role` in database.md) arrive with Roles & Permissions. Only `accessible_to()` needs to change; the header and the mixin stay the same.
+Branch assignments per user are `UserBranchRole` rows ([rbac.md](rbac.md)). `accessible_to()` returns the branches where a person has a role, or all for all-branch roles.
 
 ## Not implemented yet
 

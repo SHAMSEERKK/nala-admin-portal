@@ -11,6 +11,7 @@ export type OrderStatus =
   | "rejected"
   | "cancelled";
 
+/** Contact fields are "" and amounts null for people who may not see them. */
 export interface OrderListItem {
   id: string;
   reference: string;
@@ -22,7 +23,7 @@ export interface OrderListItem {
   customer_phone: string;
   delivery_address: string;
   item_count: number;
-  total: string;
+  total: string | null;
   currency: string;
   payment_status: "unpaid" | "paid" | "refunded";
 }
@@ -31,8 +32,8 @@ export interface OrderLine {
   name: string;
   variant_name: string;
   quantity: number;
-  unit_price: string;
-  line_total: string;
+  unit_price: string | null;
+  line_total: string | null;
   notes: string;
 }
 
@@ -60,8 +61,8 @@ export interface OrderDetail extends OrderListItem {
   customer_notes: string;
   internal_notes: string;
   items: OrderLine[];
-  subtotal: string;
-  delivery_fee: string;
+  subtotal: string | null;
+  delivery_fee: string | null;
   payment_method: string;
   accepted_at: string | null;
   preparing_at: string | null;

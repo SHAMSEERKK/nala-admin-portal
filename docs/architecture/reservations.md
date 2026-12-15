@@ -236,11 +236,11 @@ Public (customer) endpoints are under `/api/v1/public/`. They need no login and 
 
 ## 9. Permissions
 
-These are Django model permissions:
+These codes are part of the permission catalogue ([rbac.md](rbac.md)):
 - on tables: `dining.view_tables`, `manage_tables`, `archive_tables`, `manage_combinations`, `manage_booking_settings`, `manage_blocks`;
 - on reservations: `view_reservations`, `create_reservations`, `confirm_reservations`, `cancel_reservations`, `reassign_reservations`, `reschedule_reservations`, `view_reservation_reports`.
 
-Super Admins hold all of them. The Roles & Permissions phase will grant them to staff through groups, and adds branch assignments in `Branch.objects.accessible_to()`.
+Super Admins and Owners hold all of them; other staff get them through roles, per branch.
 
 ## 10. Audit
 

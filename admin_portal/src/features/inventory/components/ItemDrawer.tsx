@@ -90,6 +90,7 @@ export function ItemDrawer({
             <ItemSummary item={item} currency={currency} />
             <div className="flex flex-wrap gap-2">
               <Button
+                allow="inventory.receive_stock"
                 icon={<PackagePlus className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setAction("receive");
@@ -98,6 +99,7 @@ export function ItemDrawer({
                 Add stock
               </Button>
               <Button
+                allow="inventory.record_usage"
                 variant="secondary"
                 icon={<Minus className="size-4" aria-hidden="true" />}
                 disabled={toNumber(item.on_hand) <= 0}
@@ -108,6 +110,7 @@ export function ItemDrawer({
                 Record usage
               </Button>
               <Button
+                allow="inventory.record_waste"
                 variant="secondary"
                 icon={<Recycle className="size-4" aria-hidden="true" />}
                 disabled={toNumber(item.on_hand) <= 0}
@@ -118,6 +121,7 @@ export function ItemDrawer({
                 Log wastage
               </Button>
               <Button
+                allow="inventory.manage_catalogue"
                 variant="secondary"
                 icon={<Pencil className="size-4" aria-hidden="true" />}
                 onClick={() => {
@@ -127,6 +131,7 @@ export function ItemDrawer({
                 Edit item
               </Button>
               <Button
+                allow="inventory.manage_catalogue"
                 variant="ghost"
                 className="text-danger-700"
                 icon={<Archive className="size-4" aria-hidden="true" />}

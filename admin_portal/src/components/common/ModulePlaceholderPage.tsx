@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { visibleChildren, type NavChild, type NavItem } from "@/config/navigation";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import { cn } from "@/utils/cn";
 
@@ -21,6 +22,8 @@ export function ModulePlaceholderPage({ item, child }: ModulePlaceholderPageProp
   const Icon = item.icon;
   const title = child?.label ?? item.label;
   const { activeBranch } = useBranch();
+  const { can } = useAccess();
+  const pages = visibleChildren(item).filter((c) => can(c.permission ?? item.permission));
 
   return (
     <>
@@ -47,13 +50,13 @@ export function ModulePlaceholderPage({ item, child }: ModulePlaceholderPageProp
           </p>
         </div>
 
-        {visibleChildren(item).length > 1 && (
+        {pages.length > 1 && (
           <div className="border-line bg-surface-muted border-t px-5 py-4">
             <p className="text-muted mb-2.5 text-[0.68rem] font-bold tracking-[0.12em] uppercase">
               Pages in {item.label}
             </p>
             <ul className="flex flex-wrap gap-2">
-              {visibleChildren(item).map((c) => (
+              {pages.map((c) => (
                 <li key={c.id}>
                   <NavLink
                     to={c.path}

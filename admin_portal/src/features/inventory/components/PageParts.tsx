@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from "react";
 
+import type { Permission } from "@/config/permissions";
+import { useAllowed } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 
 /**
@@ -129,12 +131,17 @@ export function RowAction({
   onClick,
   label,
   icon,
+  allow,
 }: {
   children: ReactNode;
   onClick: () => void;
   label?: string;
   icon?: ReactNode;
+  /** Hide the action from people without this permission at the active branch. */
+  allow?: Permission;
 }) {
+  const allowed = useAllowed(allow);
+  if (!allowed) return null;
   return (
     <button
       type="button"

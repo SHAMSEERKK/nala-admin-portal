@@ -50,7 +50,11 @@ export function CategoriesPage() {
         title="Categories"
         description="Group inventory items, e.g. Vegetables, Dairy or Meat & Poultry. Categories are shared by all branches."
         actions={
-          <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+          <Button
+            allow="inventory.manage_catalogue"
+            icon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={openCreate}
+          >
             Add category
           </Button>
         }
@@ -72,7 +76,11 @@ export function CategoriesPage() {
             title="No categories yet"
             description="Create categories such as Vegetables or Dairy to organise your items."
             action={
-              <Button icon={<Plus className="size-4" aria-hidden="true" />} onClick={openCreate}>
+              <Button
+                allow="inventory.manage_catalogue"
+                icon={<Plus className="size-4" aria-hidden="true" />}
+                onClick={openCreate}
+              >
                 Add category
               </Button>
             }
@@ -115,6 +123,7 @@ export function CategoriesPage() {
                     <td className={`${cell.tdNowrap} py-2`}>
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="inventory.manage_catalogue"
                           label={`Edit ${category.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", category });
@@ -123,6 +132,7 @@ export function CategoriesPage() {
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="inventory.manage_catalogue"
                           label={`Archive ${category.name}`}
                           tone="danger"
                           onClick={() => {

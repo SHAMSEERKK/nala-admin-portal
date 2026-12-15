@@ -85,6 +85,7 @@ export function FloorPlanPage() {
             </>
           ) : (
             <Button
+              allow="dining.manage_tables"
               onClick={() => {
                 setEditing(true);
               }}

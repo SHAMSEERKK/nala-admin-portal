@@ -12,6 +12,8 @@ export interface AuthContextValue {
   signIn: (credentials: LoginCredentials) => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
+  /** Re-reads the profile and permissions from the server. */
+  refreshUser: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

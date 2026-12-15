@@ -209,6 +209,8 @@ SIMPLE_JWT = {
     # Tokens carry the user's public UUID, never the internal bigint primary key.
     "USER_ID_FIELD": "public_id",
     "USER_ID_CLAIM": "user_id",
+    # Access tokens stop working as soon as the password changes (reset by a manager).
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # Admin Portal refresh token cookie (see docs/architecture/admin-auth.md).
