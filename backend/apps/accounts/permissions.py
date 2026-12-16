@@ -1,20 +1,26 @@
-"""Admin Portal access policy.
+"""Admin Portal access policy (docs/architecture/rbac.md).
 
-Layer 1 - ``IsAdminPortalUser``: authenticated, active and ``is_staff``. Customer
-accounts are refused.
-
-Layer 2 - ``HasActionPermission``: Django model permissions per view action (e.g.
-``dining.manage_tables``). Superusers have every permission. Roles & permissions (a
-later phase) will grant these to staff via groups; views don't change.
-
-Branch access (layer 3) is enforced by ``apps.branches.context.BranchScopedMixin``.
+- ``IsAdminPortalUser``: authenticated, active and ``is_staff``. Customers are refused.
+- ``HasActionPermission``: the view's permission codes, held **at the branch in
+  X-Branch-ID** for branch-scoped views. For other views: held at any branch; the view then
+  limits what it returns and changes to the caller's branches.
 """
 
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
+
+from apps.accounts.access import get_access
 
 
 def is_admin_portal_user(user) -> bool:
     return bool(user is not None and user.is_authenticated and user.is_active and user.is_staff)
+
+
+class PasswordChangeRequired(PermissionDenied):
+    default_detail = {
+        "detail": "Choose your own password to continue.",
+        "code": "password_change_required",
+    }
 
 
 class IsAdminPortalUser(BasePermission):
@@ -26,18 +32,30 @@ class IsAdminPortalUser(BasePermission):
 
 class HasActionPermission(IsAdminPortalUser):
     """Checks ``view.required_permissions``: a dict of HTTP method (or "*") to permission
-    codename(s), or a view method ``get_required_permissions(request)``."""
+    code(s), or a view method ``get_required_permissions(request)``. All codes are needed.
+    A method with no declared permission is refused."""
 
     message = "You don't have permission to do this."
 
     def has_permission(self, request, view) -> bool:
         if not super().has_permission(request, view):
             return False
+        if request.user.must_change_password:
+            raise PasswordChangeRequired()
+        # Branch first: no access to the branch is a 404 whatever the permission.
+        scoped = hasattr(view, "load_branch")
+        branch = view.load_branch(request) if scoped else None
+
         if hasattr(view, "get_required_permissions"):
-            perms = view.get_required_permissions(request)
+            codes = view.get_required_permissions(request)
         else:
             mapping = getattr(view, "required_permissions", {})
-            perms = mapping.get(request.method, mapping.get("*", ()))
-        if isinstance(perms, str):
-            perms = (perms,)
-        return request.user.has_perms(perms)
+            codes = mapping.get(request.method, mapping.get("*", ()))
+        codes = {codes} if isinstance(codes, str) else set(codes)
+        if not codes:
+            return False
+
+        access = get_access(request.user)
+        if scoped:
+            return access.has(codes, branch)
+        return all(access.has_anywhere(code) for code in codes)

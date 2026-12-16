@@ -12,6 +12,7 @@ import { ListSkeleton } from "@/features/dining/components/config/ListSkeleton";
 import { mergeErrors } from "@/features/dining/components/config/form-utils";
 import { useBranchMutation } from "@/hooks/useBranchMutation";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { apiClient } from "@/services/api-client";
@@ -87,6 +88,7 @@ export function GeneralSettingsPage() {
 }
 
 function ProfileForm({ profile }: { profile: BranchProfile }) {
+  const canEdit = useAccess().can("branches.manage_profile");
   const [values, setValues] = useState<Editable>({
     phone: profile.phone,
     email: profile.email,
@@ -137,7 +139,7 @@ function ProfileForm({ profile }: { profile: BranchProfile }) {
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-      <div className="space-y-4">
+      <fieldset disabled={!canEdit} className="min-w-0 space-y-4">
         <FormAlert error={serverError} fields={FIELDS} />
 
         <Card className="space-y-4 p-5">
@@ -228,11 +230,16 @@ function ProfileForm({ profile }: { profile: BranchProfile }) {
         </Card>
 
         <div className="flex justify-end gap-2">
-          <Button type="submit" loading={save.isPending} disabled={!changed}>
+          <Button
+            allow="branches.manage_profile"
+            type="submit"
+            loading={save.isPending}
+            disabled={!changed}
+          >
             Save changes
           </Button>
         </div>
-      </div>
+      </fieldset>
 
       <Card className="h-fit space-y-3 p-5 text-sm">
         <h2 className="text-ink text-sm font-bold">Branch</h2>

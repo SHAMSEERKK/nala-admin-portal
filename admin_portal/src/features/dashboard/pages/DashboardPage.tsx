@@ -24,6 +24,7 @@ import {
 import { KpiCard } from "@/features/dashboard/components/KpiCard";
 import { QuickAccess } from "@/features/dashboard/components/QuickAccess";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useAccess } from "@/providers/access-context";
 import { useAuth } from "@/providers/auth-context";
 import { useBranch } from "@/providers/branch-context";
 import { firstNameOf, greetingFor } from "@/utils/user";
@@ -37,6 +38,11 @@ import { formatMoney } from "@/utils/money";
 export function DashboardPage() {
   const { user } = useAuth();
   const { activeBranch } = useBranch();
+  const { can } = useAccess();
+  const sales = can("dashboard.view_sales");
+  const orders = can("orders.view_orders");
+  const bookings = can("dining.view_reservations");
+  const stock = can("inventory.view_inventory");
   const summary = useBranchQuery(["dashboard", "summary"], fetchDashboardSummary);
   const name = user ? firstNameOf(user.name) : "";
   const metrics = summary.data?.metrics;
@@ -75,89 +81,110 @@ export function DashboardPage() {
         </p>
       </div>
 
-      <section
-        aria-label="Key metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        <KpiCard
-          label="Orders value today"
-          icon={Wallet}
-          value={
-            metrics?.revenue_today == null
-              ? null
-              : formatMoney(metrics.revenue_today, activeBranch.currency)
-          }
-          source="Order Management"
-          loading={loading}
-        />
-        <KpiCard
-          label="Orders today"
-          icon={ShoppingBag}
-          value={metrics?.orders_today ?? null}
-          source="Order Management"
-          loading={loading}
-        />
-        <KpiCard
-          label="Active Reservations"
-          icon={CalendarCheck}
-          value={metrics?.active_reservations ?? null}
-          source="Dining & Reservations"
-          loading={loading}
-        />
-        <KpiCard
-          label="Inventory Alerts"
-          icon={PackageSearch}
-          value={metrics?.inventory_alerts ?? null}
-          source="Inventory & Stock"
-          loading={loading}
-        />
-      </section>
-
-      <div className="mt-4">
-        <DiningOverview />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader title="Revenue Overview" description="Sales performance over time" />
-          <div className="relative m-5 h-56 overflow-hidden rounded-lg bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_43px,var(--color-line)_44px)]">
-            <EmptyState
-              icon={ChartColumn}
-              title="No sales data yet"
-              description="Revenue trends appear here once orders are being recorded."
-              className="bg-surface/80 absolute inset-0 justify-center"
+      {(sales || orders || bookings || stock) && (
+        <section
+          aria-label="Key metrics"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {sales && (
+            <KpiCard
+              label="Orders value today"
+              icon={Wallet}
+              value={
+                metrics?.revenue_today == null
+                  ? null
+                  : formatMoney(metrics.revenue_today, activeBranch.currency)
+              }
+              source="Order Management"
+              loading={loading}
             />
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Order Distribution" description="By fulfilment type" />
-          <EmptyState
-            icon={ChartNoAxesColumn}
-            title="No orders yet"
-            description="Delivery, collection and dine-in split will show here."
-            className="py-14"
-          />
-        </Card>
-      </div>
+          )}
+          {orders && (
+            <KpiCard
+              label="Orders today"
+              icon={ShoppingBag}
+              value={metrics?.orders_today ?? null}
+              source="Order Management"
+              loading={loading}
+            />
+          )}
+          {bookings && (
+            <KpiCard
+              label="Active Reservations"
+              icon={CalendarCheck}
+              value={metrics?.active_reservations ?? null}
+              source="Dining & Reservations"
+              loading={loading}
+            />
+          )}
+          {stock && (
+            <KpiCard
+              label="Inventory Alerts"
+              icon={PackageSearch}
+              value={metrics?.inventory_alerts ?? null}
+              source="Inventory & Stock"
+              loading={loading}
+            />
+          )}
+        </section>
+      )}
+
+      {can("dining.view_tables") && (
+        <div className="mt-4">
+          <DiningOverview />
+        </div>
+      )}
+
+      {sales && (
+        <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <Card className="xl:col-span-2">
+            <CardHeader title="Revenue Overview" description="Sales performance over time" />
+            <div className="relative m-5 h-56 overflow-hidden rounded-lg bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_43px,var(--color-line)_44px)]">
+              <EmptyState
+                icon={ChartColumn}
+                title="No sales data yet"
+                description="Revenue trends appear here once orders are being recorded."
+                className="bg-surface/80 absolute inset-0 justify-center"
+              />
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Order Distribution" description="By fulfilment type" />
+            <EmptyState
+              icon={ChartNoAxesColumn}
+              title="No orders yet"
+              description="Delivery, collection and dine-in split will show here."
+              className="py-14"
+            />
+          </Card>
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Recent Orders" description={`Latest orders at ${activeBranch.name}`} />
-          <EmptyState
-            icon={Truck}
-            title="No recent orders"
-            description="New orders appear here in real time once ordering goes live."
-          />
-        </Card>
-        <UpcomingReservations />
-        <Card className="lg:col-span-2 xl:col-span-1">
-          <CardHeader title="Branch Performance" description="Compare locations" />
-          <EmptyState
-            icon={Store}
-            title="No performance data yet"
-            description="Cross-branch comparisons appear once orders are recorded."
-          />
-        </Card>
+        {orders && (
+          <Card>
+            <CardHeader
+              title="Recent Orders"
+              description={`Latest orders at ${activeBranch.name}`}
+            />
+            <EmptyState
+              icon={Truck}
+              title="No recent orders"
+              description="New orders appear here in real time once ordering goes live."
+            />
+          </Card>
+        )}
+        {bookings && <UpcomingReservations />}
+        {sales && (
+          <Card className="lg:col-span-2 xl:col-span-1">
+            <CardHeader title="Branch Performance" description="Compare locations" />
+            <EmptyState
+              icon={Store}
+              title="No performance data yet"
+              description="Cross-branch comparisons appear once orders are recorded."
+            />
+          </Card>
+        )}
       </div>
 
       <div className="mt-4">

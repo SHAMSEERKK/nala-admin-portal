@@ -4,7 +4,6 @@ statistics, timeline and protection rules (PostgreSQL)."""
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth.models import Permission
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.dining.models import Reservation, RestaurantTable, TableSection
@@ -92,29 +91,16 @@ def test_cross_branch_access_is_refused(frozen, api_client, admin_user, branches
     assert response.status_code == 404
 
 
-def test_staff_without_branch_or_permission_is_refused(
-    frozen, api_client, django_user_model, setup_branch
+def test_staff_of_another_branch_are_refused(
+    frozen, api_client, staff_with, setup_branch, branches
 ):
-    staff = django_user_model.objects.create_user(
-        email="s@n.test", password="p-pass-123", is_staff=True
-    )
+    staff = staff_with(branches["GLO"], "dining.view_tables")
     client = client_for(api_client, staff, setup_branch["branch"])
-    # No branch assignment yet -> branch not found for this user.
-    assert client.get(f"{BASE}/tables/").status_code in (403, 404)
-    staff.user_permissions.add(Permission.objects.get(codename="view_tables"))
-    assert client.get(f"{BASE}/tables/").status_code == 404  # still no branch access
+    assert client.get(f"{BASE}/tables/").status_code == 404
 
 
-def test_missing_permission_returns_403(
-    frozen, api_client, django_user_model, setup_branch, monkeypatch
-):
-    from apps.branches.models import BranchQuerySet
-
-    monkeypatch.setattr(BranchQuerySet, "accessible_to", lambda self, user: self.active())
-    staff = django_user_model.objects.create_user(
-        email="v@n.test", password="p-pass-123", is_staff=True
-    )
-    staff.user_permissions.add(Permission.objects.get(codename="view_tables"))
+def test_missing_permission_returns_403(frozen, api_client, staff_with, setup_branch):
+    staff = staff_with(setup_branch["branch"], "dining.view_tables")
     client = client_for(api_client, staff, setup_branch["branch"])
     assert client.get(f"{BASE}/tables/").status_code == 200
     assert new_table(client, setup_branch["section"]).status_code == 403

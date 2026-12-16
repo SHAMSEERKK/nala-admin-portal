@@ -81,7 +81,11 @@ export function StockInPage() {
         title="Stock In"
         description={`Record deliveries received at ${activeBranch.name}. Each delivery becomes a batch with its own price and expiry date.`}
         actions={
-          <Button icon={<PackagePlus className="size-4" aria-hidden="true" />} onClick={openDialog}>
+          <Button
+            allow="inventory.receive_stock"
+            icon={<PackagePlus className="size-4" aria-hidden="true" />}
+            onClick={openDialog}
+          >
             Add stock
           </Button>
         }
@@ -159,6 +163,7 @@ export function StockInPage() {
             description="Add stock when a delivery arrives. It will be listed here with its batch code and expiry date."
             action={
               <Button
+                allow="inventory.receive_stock"
                 icon={<PackagePlus className="size-4" aria-hidden="true" />}
                 onClick={openDialog}
               >

@@ -3,7 +3,8 @@ import { Sparkles, X } from "lucide-react";
 import { BranchSelector } from "@/components/navigation/BranchSelector";
 import { SidebarNavItem } from "@/components/navigation/SidebarNavItem";
 import { brand } from "@/config/brand";
-import { navSections } from "@/config/navigation";
+import { allowedSections } from "@/config/navigation";
+import { useAccess } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 
 interface SidebarProps {
@@ -13,6 +14,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) {
+  const { can } = useAccess();
   // The mobile drawer always shows the full sidebar.
   const railOnly = collapsed && !mobileOpen;
 
@@ -84,7 +86,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile }: SidebarProps) 
           aria-label="Admin navigation"
           className="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-6 [scrollbar-width:thin]"
         >
-          {navSections.map((section) => (
+          {allowedSections(can).map((section) => (
             <div key={section.id} className="mt-3">
               {railOnly ? (
                 <hr className="mx-2 mb-2 border-white/10" />

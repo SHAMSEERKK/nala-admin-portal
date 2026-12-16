@@ -35,6 +35,7 @@ import { TimelineGrid, TimelineLegend } from "@/features/dining/components/Timel
 import { useDiningQuery } from "@/features/dining/hooks/useDining";
 import { useReservationLinks } from "@/features/dining/hooks/useReservationLinks";
 import type { TableState, TableWithState } from "@/features/dining/types";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import { formatDateTime, formatTime, localTime, todayIn, zonedToIso } from "@/utils/datetime";
 
@@ -72,6 +73,7 @@ export function TablesPage() {
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const { openReservation, newReservation } = useReservationLinks();
+  const { can } = useAccess();
 
   const filters: TableFilters = {
     at,
@@ -124,6 +126,7 @@ export function TablesPage() {
         actions={
           <>
             <Button
+              allow="dining.create_reservations"
               variant="secondary"
               icon={<Users className="size-4" aria-hidden="true" />}
               onClick={() => {
@@ -133,6 +136,7 @@ export function TablesPage() {
               Walk-in
             </Button>
             <Button
+              allow="dining.manage_tables"
               icon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => {
                 setCreating(true);
@@ -275,11 +279,15 @@ export function TablesPage() {
                 label: "Floor",
                 icon: <MapIcon className="size-4" aria-hidden="true" />,
               },
-              {
-                value: "timeline",
-                label: "Timeline",
-                icon: <CalendarClock className="size-4" aria-hidden="true" />,
-              },
+              ...(can("dining.view_reservations")
+                ? [
+                    {
+                      value: "timeline" as const,
+                      label: "Timeline",
+                      icon: <CalendarClock className="size-4" aria-hidden="true" />,
+                    },
+                  ]
+                : []),
             ]}
           />
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @5xl:grid-cols-6 @min-[110rem]:flex @min-[110rem]:items-end">
@@ -410,6 +418,7 @@ export function TablesPage() {
             }
             action={
               <Button
+                allow="dining.manage_tables"
                 icon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   setCreating(true);

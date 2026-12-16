@@ -10,4 +10,5 @@ urlpatterns = [
     path("refresh/", views.AdminRefreshView.as_view(), name="refresh"),
     path("logout/", views.AdminLogoutView.as_view(), name="logout"),
     path("me/", views.AdminMeView.as_view(), name="me"),
+    path("password/", views.AdminPasswordView.as_view(), name="password"),
 ]

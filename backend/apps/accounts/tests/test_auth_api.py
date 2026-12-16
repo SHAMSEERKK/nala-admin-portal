@@ -33,6 +33,8 @@ def test_login_returns_access_token_profile_and_httponly_refresh_cookie(api_clie
     body = response.json()
     assert body["access"]
     assert "refresh" not in body
+    access = body["user"].pop("access")
+    assert "staff.manage_staff" in access["central"]  # Super Admins hold everything
     assert body["user"] == {
         "id": str(admin_user.public_id),
         "name": "Test Admin",
@@ -40,6 +42,7 @@ def test_login_returns_access_token_profile_and_httponly_refresh_cookie(api_clie
         "is_active": True,
         "is_staff": True,
         "is_superuser": True,
+        "must_change_password": False,
     }
     cookie = response.cookies[COOKIE]
     assert cookie["httponly"]

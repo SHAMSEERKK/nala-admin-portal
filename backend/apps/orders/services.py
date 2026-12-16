@@ -208,6 +208,18 @@ def place_order(
     return order, True, token
 
 
+#: Permission needed to move an order to each status.
+STATUS_PERMISSIONS: dict[str, str] = {
+    S.ACCEPTED: "orders.accept_orders",
+    S.REJECTED: "orders.accept_orders",
+    S.PREPARING: "orders.update_preparation",
+    S.READY: "orders.update_preparation",
+    S.OUT_FOR_DELIVERY: "orders.dispatch_orders",
+    S.COMPLETED: "orders.dispatch_orders",
+    S.CANCELLED: "orders.cancel_orders",
+}
+
+
 def set_status(order: Order, to: str, actor=None, *, reason: str = "") -> Order:
     """The single place an order's status changes."""
     reason = reason.strip()

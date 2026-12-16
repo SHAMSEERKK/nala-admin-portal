@@ -285,10 +285,16 @@ function Body({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button icon={icon(CalendarPlus)} onClick={onCreate} disabled={!t.is_active}>
+        <Button
+          allow="dining.create_reservations"
+          icon={icon(CalendarPlus)}
+          onClick={onCreate}
+          disabled={!t.is_active}
+        >
           Create reservation
         </Button>
         <Button
+          allow="dining.manage_tables"
           variant="secondary"
           icon={icon(Pencil)}
           onClick={() => {
@@ -299,6 +305,7 @@ function Body({
         </Button>
         {t.block ? (
           <Button
+            allow="dining.manage_blocks"
             variant="secondary"
             icon={icon(Unlock)}
             onClick={() => {
@@ -309,6 +316,7 @@ function Body({
           </Button>
         ) : (
           <Button
+            allow="dining.manage_blocks"
             variant="secondary"
             icon={icon(Lock)}
             onClick={() => {
@@ -320,6 +328,7 @@ function Body({
         )}
         {t.is_active ? (
           <Button
+            allow="dining.archive_tables"
             variant="secondary"
             icon={icon(PowerOff)}
             onClick={() => {
@@ -329,11 +338,18 @@ function Body({
             Deactivate
           </Button>
         ) : (
-          <Button variant="secondary" icon={icon(Power)} loading={activating} onClick={onActivate}>
+          <Button
+            allow="dining.archive_tables"
+            variant="secondary"
+            icon={icon(Power)}
+            loading={activating}
+            onClick={onActivate}
+          >
             Activate
           </Button>
         )}
         <Button
+          allow="dining.archive_tables"
           variant="ghost"
           className="text-danger-700"
           icon={icon(Archive)}
@@ -361,6 +377,7 @@ function Body({
             automatically when the cleaning time ends.
           </span>
           <Button
+            allow="dining.confirm_reservations"
             icon={icon(Sparkles)}
             loading={cleaning}
             onClick={() => {
@@ -385,6 +402,7 @@ function Body({
             automatically.
           </span>
           <Button
+            allow="dining.view_reservations"
             variant="secondary"
             onClick={() => {
               if (t.next_reservation) onOpenReservation(t.next_reservation.id);

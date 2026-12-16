@@ -3,7 +3,6 @@
 from datetime import date
 
 import pytest
-from django.contrib.auth.models import Permission
 
 from apps.dining.models import BookingRule, OperatingPeriod, ScheduleClosure
 from apps.dining.tests.conftest import TODAY, at
@@ -160,19 +159,8 @@ def test_settings_patch_validates_durations(frozen, admin):
     assert ok.status_code == 200 and ok.json()["walk_in_slot_selection"] == "manual"
 
 
-def test_schedule_changes_require_permission(
-    frozen, api_client, django_user_model, setup_branch, monkeypatch
-):
-    from apps.branches.models import BranchQuerySet
-
-    monkeypatch.setattr(BranchQuerySet, "accessible_to", lambda self, user: self.active())
-    staff = django_user_model.objects.create_user(
-        email="host@n.test", password="p-pass-123", is_staff=True
-    )
-    staff.user_permissions.add(
-        Permission.objects.get(codename="view_tables"),
-        Permission.objects.get(codename="view_reservations"),
-    )
+def test_schedule_changes_require_permission(frozen, api_client, staff_with, setup_branch):
+    staff = staff_with(setup_branch["branch"], "dining.view_tables", "dining.view_reservations")
     client = client_for(api_client, staff, setup_branch["branch"])
     assert client.get(f"{BASE}/calendar/").status_code == 200
     assert client.get(f"{BASE}/booking-rules/").status_code == 200

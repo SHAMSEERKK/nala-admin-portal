@@ -39,6 +39,7 @@ import { guestName, SOURCE_LABEL } from "@/features/dining/statusStyles";
 import { TablePicker } from "@/features/dining/components/TablePicker";
 import { useDiningMutation, useDiningQuery } from "@/features/dining/hooks/useDining";
 import type { ReservationDetail } from "@/features/dining/types";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatDateTime, formatTime, localDate, minutesBetween, todayIn } from "@/utils/datetime";
@@ -224,6 +225,7 @@ function ReservationBody({
   onAction: (name: ReservationAction) => void;
   onDialog: (d: Dialog) => void;
 }) {
+  const { can } = useAccess();
   const started = new Date(res.start_at).getTime() <= fetchedAt;
   const icon = (Icon: typeof CircleCheck) => <Icon className="size-4" aria-hidden="true" />;
 
@@ -269,6 +271,7 @@ function ReservationBody({
         {res.status === "pending_approval" && (
           <>
             <Button
+              allow="dining.confirm_reservations"
               loading={pending}
               icon={icon(CircleCheck)}
               onClick={() => {
@@ -278,6 +281,7 @@ function ReservationBody({
               Approve
             </Button>
             <Button
+              allow="dining.confirm_reservations"
               variant="secondary"
               icon={icon(XCircle)}
               onClick={() => {
@@ -290,6 +294,7 @@ function ReservationBody({
         )}
         {res.status === "confirmed" && (
           <Button
+            allow="dining.confirm_reservations"
             loading={pending}
             icon={icon(UserCheck)}
             onClick={() => {
@@ -301,6 +306,7 @@ function ReservationBody({
         )}
         {res.status === "checked_in" && (
           <Button
+            allow="dining.confirm_reservations"
             loading={pending}
             icon={icon(CheckCheck)}
             onClick={() => {
@@ -312,6 +318,7 @@ function ReservationBody({
         )}
         {res.status === "completed" && !res.cleaning_completed_at && res.tables.length > 0 && (
           <Button
+            allow="dining.confirm_reservations"
             loading={pending}
             icon={icon(Sparkles)}
             onClick={() => {
@@ -324,6 +331,7 @@ function ReservationBody({
         {["pending_approval", "confirmed", "checked_in"].includes(res.status) && (
           <>
             <Button
+              allow="dining.reschedule_reservations"
               variant="secondary"
               icon={icon(CalendarClock)}
               onClick={() => {
@@ -333,6 +341,7 @@ function ReservationBody({
               {res.status === "checked_in" ? "Extend / change" : "Reschedule"}
             </Button>
             <Button
+              allow="dining.reassign_reservations"
               variant="secondary"
               icon={icon(ArrowRightLeft)}
               onClick={() => {
@@ -345,6 +354,7 @@ function ReservationBody({
         )}
         {res.status === "confirmed" && started && (
           <Button
+            allow="dining.cancel_reservations"
             variant="secondary"
             icon={icon(UserX)}
             onClick={() => {
@@ -356,6 +366,7 @@ function ReservationBody({
         )}
         {["pending_approval", "held", "confirmed"].includes(res.status) && (
           <Button
+            allow="dining.cancel_reservations"
             variant="ghost"
             icon={icon(XCircle)}
             onClick={() => {
@@ -435,12 +446,14 @@ function ReservationBody({
         )}
       </dl>
 
-      {["confirmed", "checked_in"].includes(res.status) && <ExtendControls res={res} />}
+      {can("dining.reschedule_reservations") &&
+        ["confirmed", "checked_in"].includes(res.status) && <ExtendControls res={res} />}
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-ink text-sm font-bold">Notes</h3>
           <Button
+            allow="dining.create_reservations"
             variant="ghost"
             icon={<Pencil className="size-3.5" aria-hidden="true" />}
             onClick={() => {

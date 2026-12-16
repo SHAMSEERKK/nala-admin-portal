@@ -100,6 +100,7 @@ export function InventoryItemsPage() {
         actions={
           <>
             <Button
+              allow="inventory.receive_stock"
               variant="secondary"
               icon={<PackagePlus className="size-4" aria-hidden="true" />}
               onClick={() => {
@@ -109,6 +110,7 @@ export function InventoryItemsPage() {
               Add stock
             </Button>
             <Button
+              allow="inventory.manage_catalogue"
               icon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => {
                 setDialog("item");
@@ -242,6 +244,7 @@ export function InventoryItemsPage() {
             action={
               filtered ? undefined : (
                 <Button
+                  allow="inventory.manage_catalogue"
                   icon={<Plus className="size-4" aria-hidden="true" />}
                   onClick={() => {
                     setDialog("item");

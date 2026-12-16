@@ -4,6 +4,7 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.core.audit_views import AuditLogView
 from apps.core.views import HealthView
 from apps.dining.api.urls import public_urlpatterns as dining_public
 from apps.events.api.urls import public_urlpatterns as events_public
@@ -15,6 +16,7 @@ from apps.orders.api.urls import public_urlpatterns as orders_public
 admin_api_v1 = [
     path("auth/", include("apps.accounts.auth.urls")),
     path("branches/", include("apps.branches.urls")),
+    path("", include("apps.accounts.api.urls")),  # permissions/, roles/, staff/
     # Branch-scoped endpoints (require X-Branch-ID; see apps.branches.context):
     path("dashboard/", include("apps.dashboard.urls")),
     path("dining/", include("apps.dining.api.urls")),
@@ -22,6 +24,7 @@ admin_api_v1 = [
     path("orders/", include("apps.orders.api.urls")),
     path("inventory/", include("apps.inventory.api.urls")),
     path("events/", include("apps.events.api.urls")),
+    path("audit-logs/", AuditLogView.as_view(), name="audit-logs"),
 ]
 
 public_api_v1 = [

@@ -1,5 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+import type { Permission } from "@/config/permissions";
+import { useAllowed } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 
 /** Square icon-only button; `label` becomes the accessible name and tooltip. */
@@ -8,12 +10,17 @@ export function IconButton({
   children,
   tone = "default",
   className,
+  allow,
   ...rest
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & {
   label: string;
   children: ReactNode;
   tone?: "default" | "danger";
+  /** Hide the button from people without this permission at the active branch. */
+  allow?: Permission;
 }) {
+  const allowed = useAllowed(allow);
+  if (!allowed) return null;
   return (
     <button
       type="button"

@@ -1,6 +1,6 @@
 """Admin menu API (branch-scoped: every view requires X-Branch-ID).
 
-Layers: JWT -> admin portal user -> menu.view_menu / menu.manage_menu -> branch access.
+Layers: JWT -> admin portal user -> branch -> menu.* permission at that branch.
 Categories and products are archived, never hard-deleted (orders keep snapshots).
 """
 
@@ -24,7 +24,11 @@ P = "menu."
 
 class MenuView(BranchScopedMixin, APIView):
     permission_classes = [HasActionPermission]
-    required_permissions = {"GET": P + "view_menu", "*": P + "manage_menu"}
+    required_permissions = {
+        "GET": P + "view_menu",
+        "DELETE": P + "delete_menu",
+        "*": P + "manage_menu",
+    }
 
     def ctx(self) -> dict:
         return {"branch": self.request.branch, "request": self.request}
@@ -109,6 +113,13 @@ class ItemListView(MenuView):
 
 
 class ItemDetailView(MenuView):
+    def get_required_permissions(self, request):
+        # Marking a dish sold out / available is everyday kitchen work; the rest is editing.
+        data = request.data
+        if request.method == "PATCH" and isinstance(data, dict) and set(data) == {"is_available"}:
+            return P + "update_availability"
+        return self.required_permissions.get(request.method, P + "manage_menu")
+
     def get_object(self, pk) -> MenuItem:
         return get_object_or_404(items(self.request.branch), public_id=pk)
 
@@ -135,6 +146,8 @@ class ItemDetailView(MenuView):
 
 class ItemImageView(MenuView):
     """Upload (multipart field ``image``) or remove a product photo."""
+
+    required_permissions = {"*": P + "manage_menu"}
 
     def post(self, request, pk):
         item = get_object_or_404(items(request.branch), public_id=pk)

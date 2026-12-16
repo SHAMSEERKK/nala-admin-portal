@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from "react-router";
+import type { RouteObject } from "react-router";
 
 import { ModulePlaceholderPage } from "@/components/common/ModulePlaceholderPage";
 import { NotFoundPage } from "@/components/feedback/NotFoundPage";
@@ -10,12 +10,23 @@ import { AuthLayout } from "@/layouts/AuthLayout";
 import { BranchProvider } from "@/providers/BranchProvider";
 import { GuestRoute } from "@/routes/GuestRoute";
 import { ProtectedRoute } from "@/routes/ProtectedRoute";
+import { ModuleIndex, RequirePermission } from "@/routes/RequirePermission";
 
 /**
  * Built pages, by path. Every other menu entry falls back to the shared placeholder.
  * Pages are lazy-loaded so the main bundle stays small.
  */
 const pages: Record<string, RouteObject["lazy"]> = {
+  "/users/admins": () =>
+    import("@/features/staff/pages/StaffPage").then((m) => ({ Component: m.StaffPage })),
+  "/users/roles": () =>
+    import("@/features/staff/pages/RolesPage").then((m) => ({ Component: m.RolesPage })),
+  "/users/permissions": () =>
+    import("@/features/staff/pages/PermissionsPage").then((m) => ({
+      Component: m.PermissionsPage,
+    })),
+  "/audit-logs": () =>
+    import("@/features/audit/pages/AuditLogPage").then((m) => ({ Component: m.AuditLogPage })),
   "/settings/general": () =>
     import("@/features/settings/pages/GeneralSettingsPage").then((m) => ({
       Component: m.GeneralSettingsPage,
@@ -142,12 +153,11 @@ const moduleRoutes: RouteObject[] = navSections
   .flatMap((section) => section.items)
   .filter((item) => item.path !== "/")
   .flatMap((item): RouteObject[] => {
-    const firstChild = item.children?.[0];
-    if (!item.children || !firstChild) {
+    if (!item.children) {
       return [pageRoute(item.path, <ModulePlaceholderPage item={item} />)];
     }
     return [
-      { path: item.path, element: <Navigate to={firstChild.path} replace /> },
+      { path: item.path, element: <ModuleIndex item={item} /> },
       ...item.children.map((child) =>
         pageRoute(child.path, <ModulePlaceholderPage key={child.path} item={item} child={child} />),
       ),
@@ -186,9 +196,14 @@ export const routes: RouteObject[] = [
               {
                 element: <AdminLayout />,
                 children: [
-                  { index: true, element: <DashboardPage /> },
-                  ...moduleRoutes,
-                  { path: "*", element: <NotFoundPage /> },
+                  {
+                    element: <RequirePermission />,
+                    children: [
+                      { index: true, element: <DashboardPage /> },
+                      ...moduleRoutes,
+                      { path: "*", element: <NotFoundPage /> },
+                    ],
+                  },
                 ],
               },
             ],
