@@ -66,6 +66,9 @@ export interface OrderDetail extends OrderListItem {
   items: OrderLine[];
   subtotal: string | null;
   delivery_fee: string | null;
+  /** taken off by an offer (null for people who may not see amounts) */
+  discount: string | null;
+  offer_name: string;
   payment_method: "pay_on_delivery" | "card_online";
   paid_at: string | null;
   refunded_at: string | null;
@@ -103,12 +106,12 @@ export interface OrderSettings {
   delivery_radius_miles: string | null;
   /** read only: the branch postcode the radius is measured from */
   origin_postcode: string;
-  /** read only: whether the order hours allow orders right now, and when they next open */
   /** online card payment (Stripe) and pay on delivery; at least one stays on */
   pay_online: boolean;
   pay_on_delivery: boolean;
   /** read only: the server has its Stripe keys, so online payment can be switched on */
   stripe_ready: boolean;
+  /** read only: whether the order hours allow orders right now, and when they next open */
   open_now: boolean;
   next_open: string | null;
 }
@@ -151,4 +154,35 @@ export async function resendConfirmation(id: string): Promise<OrderDetail> {
 /** Switch the order's tracking link off. */
 export async function revokeTracking(id: string): Promise<OrderDetail> {
   return (await apiClient.post<OrderDetail>(`${O}/${id}/revoke-tracking/`)).data;
+}
+
+/** A whole-order deal, applied automatically at checkout (the best one for the order). */
+export type OfferKind = "percent_off" | "amount_off" | "free_delivery";
+export interface Offer {
+  id: string;
+  name: string;
+  kind: OfferKind;
+  kind_label: string;
+  /** percent, or amount off; "0.00" for free delivery */
+  value: string;
+  /** on the food (subtotal), before delivery */
+  min_subtotal: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  active: boolean;
+  updated_at: string;
+}
+export type OfferInput = Omit<Offer, "id" | "kind_label" | "updated_at">;
+
+export async function fetchOffers(): Promise<Offer[]> {
+  return (await apiClient.get<Offer[]>(`${O}/offers/`)).data;
+}
+export async function createOffer(body: OfferInput): Promise<Offer> {
+  return (await apiClient.post<Offer>(`${O}/offers/`, body)).data;
+}
+export async function updateOffer(id: string, body: Partial<OfferInput>): Promise<Offer> {
+  return (await apiClient.patch<Offer>(`${O}/offers/${id}/`, body)).data;
+}
+export async function deleteOffer(id: string): Promise<void> {
+  await apiClient.delete(`${O}/offers/${id}/`);
 }

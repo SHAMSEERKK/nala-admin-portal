@@ -145,6 +145,10 @@ class Order(PublicIdModel, TimeStampedModel):
     currency = models.CharField(max_length=3, default="GBP")
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: Taken off by a whole-order offer (OrderOffer); total = subtotal + delivery_fee - discount.
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: The offer's name as the guest saw it when ordering (kept if the offer is later changed).
+    offer_name = models.CharField(max_length=80, blank=True)
     total = models.DecimalField(max_digits=10, decimal_places=2)
     # Payment: on delivery, or online by card through Stripe Checkout (apps.orders.payments).
     payment_method = models.CharField(
@@ -285,3 +289,33 @@ class OrderNotification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.order} {self.kind} -> {self.recipient} ({self.status})"
+
+
+class OfferKind(models.TextChoices):
+    PERCENT_OFF = "percent_off", "% off the order"
+    AMOUNT_OFF = "amount_off", "Amount off the order"
+    FREE_DELIVERY = "free_delivery", "Free delivery"
+
+
+class OrderOffer(PublicIdModel, TimeStampedModel):
+    """A whole-order deal applied automatically at checkout, e.g. "10% off orders over £40" or
+    "Free delivery over £30". When several apply, the guest gets the one that saves the most.
+    The minimum is on the food (subtotal), before delivery."""
+
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="order_offers")
+    #: shown to guests, e.g. "10% off orders over £40"
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=20, choices=OfferKind.choices)
+    #: percent (1 to 100) or amount in the branch currency; unused for free delivery
+    value = models.DecimalField(max_digits=8, decimal_places=2, default=ZERO)
+    min_subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: optional dates (inclusive, branch's own calendar); empty means no limit
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["min_subtotal", "name"]
+
+    def __str__(self) -> str:
+        return self.name

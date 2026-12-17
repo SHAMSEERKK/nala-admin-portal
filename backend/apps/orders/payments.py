@@ -50,30 +50,52 @@ def _site(order) -> str:
 def create_checkout(order) -> str:
     """Open a Stripe Checkout page for the order and return its URL (saved on the order)."""
     currency = order.currency.lower()
-    line_items = [
-        {
-            "quantity": item.quantity,
-            "price_data": {
-                "currency": currency,
-                "unit_amount": _pence(item.unit_price),
-                "product_data": {
-                    "name": f"{item.name} ({item.variant_name})" if item.variant_name else item.name
+    delivery = order.delivery_fee - order.discount
+    if delivery >= 0:
+        # Itemised; free (or cheaper) delivery simply lowers the delivery line.
+        line_items = [
+            {
+                "quantity": item.quantity,
+                "price_data": {
+                    "currency": currency,
+                    "unit_amount": _pence(item.unit_price),
+                    "product_data": {
+                        "name": f"{item.name} ({item.variant_name})"
+                        if item.variant_name
+                        else item.name
+                    },
                 },
-            },
-        }
-        for item in order.items.all()
-    ]
-    if order.delivery_fee > 0:
-        line_items.append(
+            }
+            for item in order.items.all()
+        ]
+        if delivery > 0:
+            line_items.append(
+                {
+                    "quantity": 1,
+                    "price_data": {
+                        "currency": currency,
+                        "unit_amount": _pence(delivery),
+                        "product_data": {"name": "Delivery"},
+                    },
+                }
+            )
+    else:
+        # Stripe has no minus lines: an offer off the food makes it one line for the total.
+        count = sum(item.quantity for item in order.items.all())
+        line_items = [
             {
                 "quantity": 1,
                 "price_data": {
                     "currency": currency,
-                    "unit_amount": _pence(order.delivery_fee),
-                    "product_data": {"name": "Delivery"},
+                    "unit_amount": _pence(order.total),
+                    "product_data": {
+                        "name": f"NALA {order.branch.name} order {order.reference}",
+                        "description": f"{count} item{'s' if count != 1 else ''} and delivery, "
+                        f"with {order.offer_name} (-{order.discount} {order.currency})",
+                    },
                 },
             }
-        )
+        ]
     expires = timezone.now() + timedelta(minutes=max(30, settings.STRIPE_CHECKOUT_MINUTES))
     metadata = {"order": str(order.public_id), "reference": order.reference}
     try:

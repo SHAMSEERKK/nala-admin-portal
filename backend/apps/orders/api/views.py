@@ -27,6 +27,7 @@ from apps.orders.models import (
     CLOSED_STATUSES,
     UNPAID_ONLINE_STATUSES,
     Order,
+    OrderOffer,
     OrderStatus,
 )
 from apps.orders.notifications import queue_confirmation
@@ -208,3 +209,43 @@ class RevokeTrackingView(OrdersView):
         revoke_tracking(order)
         audit(request.user, request.branch, "orders.tracking_revoked", order)
         return self.detail(order.pk)
+
+
+class OfferListView(OrdersView):
+    """Whole-order offers of the branch: list and add."""
+
+    required_permissions = {"*": P + "manage_order_settings"}
+
+    def get(self, request):
+        offers = OrderOffer.objects.filter(branch=request.branch)
+        return Response(s.OfferSerializer(offers, many=True).data)
+
+    def post(self, request):
+        ser = s.OfferSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        offer = ser.save(branch=request.branch)
+        audit(request.user, request.branch, "orders.offer_created", offer, request.data)
+        return Response(s.OfferSerializer(offer).data, status=201)
+
+
+class OfferDetailView(OrdersView):
+    """One offer: change (e.g. switch off) or delete it. Orders keep the offer's name."""
+
+    required_permissions = {"*": P + "manage_order_settings"}
+
+    def offer(self, pk):
+        return get_object_or_404(OrderOffer, branch=self.request.branch, public_id=pk)
+
+    def patch(self, request, pk):
+        offer = self.offer(pk)
+        ser = s.OfferSerializer(offer, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        audit(request.user, request.branch, "orders.offer_updated", offer, request.data)
+        return Response(ser.data)
+
+    def delete(self, request, pk):
+        offer = self.offer(pk)
+        audit(request.user, request.branch, "orders.offer_deleted", offer, {"name": offer.name})
+        offer.delete()
+        return Response(status=204)

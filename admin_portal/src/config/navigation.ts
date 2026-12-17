@@ -118,6 +118,7 @@ const sections: NavSection[] = [
           // HIDDEN (2026-12-02): Dine-in Orders. Uncomment to restore.
           // ["dine-in", "Dine-in Orders"],
           ["cancelled", "Cancelled Orders"],
+          ["offers", "Offers", { permission: "orders.manage_order_settings" }],
         ]),
       },
       // HIDDEN (2026-12-02): Kitchen Display. Uncomment to restore.

@@ -17,6 +17,7 @@ from apps.orders import payments
 from apps.orders.api import serializers as s
 from apps.orders.availability import closed_message, ordering_status
 from apps.orders.models import Order, OrderStatus
+from apps.orders.offers import live_offers
 from apps.orders.services import (
     LineRequest,
     get_settings,
@@ -107,6 +108,16 @@ class PublicMenuView(PublicView):
                 "payment_options": [
                     *(["card_online"] if settings.pay_online and payments.stripe_ready() else []),
                     *(["pay_on_delivery"] if settings.pay_on_delivery else []),
+                ],
+                # whole-order deals on today; the best one is applied when the order is placed
+                "offers": [
+                    {
+                        "name": o.name,
+                        "kind": o.kind,
+                        "value": str(o.value),
+                        "min_subtotal": str(o.min_subtotal),
+                    }
+                    for o in live_offers(branch)
                 ],
                 "categories": data,
             }

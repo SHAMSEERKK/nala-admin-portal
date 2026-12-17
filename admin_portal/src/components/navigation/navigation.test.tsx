@@ -28,6 +28,7 @@ const BUILT = new Set([
   "/orders/all",
   "/orders/online",
   "/orders/cancelled",
+  "/orders/offers",
   "/events/all",
   "/events/bookings",
   "/menu/categories",

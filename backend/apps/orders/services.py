@@ -41,6 +41,7 @@ from apps.orders.models import (
     PaymentStatus,
 )
 from apps.orders.notifications import queue_confirmation, queue_status_update
+from apps.orders.offers import best_saving
 from apps.orders.tracking import issue_tracking_token
 
 S = OrderStatus
@@ -219,6 +220,8 @@ def place_order(
         )
     check_delivery_area(settings, branch, delivery_address)
     fee = settings.delivery_fee
+    deal = best_saving(branch, subtotal, fee)
+    discount = deal.amount if deal else Decimal("0.00")
 
     try:
         with transaction.atomic():
@@ -232,7 +235,9 @@ def place_order(
                 currency=branch.currency,
                 subtotal=subtotal,
                 delivery_fee=fee,
-                total=subtotal + fee,
+                discount=discount,
+                offer_name=deal.offer.name if deal else "",
+                total=subtotal + fee - discount,
                 idempotency_key=idempotency_key,
                 payment_method=method,
                 status=S.AWAITING_PAYMENT if online else S.NEW,
@@ -334,6 +339,11 @@ def queue_new_order_alert(order: Order) -> bool:
                 ("Items", items),
                 ("Subtotal", money(order.subtotal, order.currency)),
                 ("Delivery", money(order.delivery_fee, order.currency)),
+                *(
+                    [(f"Offer: {order.offer_name}", "-" + money(order.discount, order.currency))]
+                    if order.discount
+                    else []
+                ),
                 ("Total", f"{total} (paid online)" if paid else f"{total} (pay on delivery)"),
                 ("Guest", order.customer_name),
                 ("Phone", order.customer_phone),

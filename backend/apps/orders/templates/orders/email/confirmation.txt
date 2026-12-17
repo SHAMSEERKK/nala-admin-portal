@@ -10,7 +10,8 @@ Your order
 {% endfor %}
 Subtotal  {{ symbol }}{{ order.subtotal }}
 Delivery  {{ symbol }}{{ order.delivery_fee }}
-Total     {{ symbol }}{{ order.total }}
+{% if order.discount %}{{ order.offer_name }}  -{{ symbol }}{{ order.discount }}
+{% endif %}Total     {{ symbol }}{{ order.total }}
 
 Deliver to: {{ order.delivery_address }}
 Payment: {% if order.payment_status == 'paid' %}paid online by card, thank you.{% else %}pay by card or cash when your order arrives.{% endif %}

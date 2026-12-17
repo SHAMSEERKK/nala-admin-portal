@@ -35,6 +35,8 @@ const pages: Record<string, RouteObject["lazy"]> = {
     import("@/features/orders/pages/OrdersPage").then((m) => ({ Component: m.OrdersPage })),
   "/orders/online": () =>
     import("@/features/orders/pages/OrdersPage").then((m) => ({ Component: m.OrdersPage })),
+  "/orders/offers": () =>
+    import("@/features/orders/pages/OffersPage").then((m) => ({ Component: m.OffersPage })),
   "/orders/cancelled": () =>
     import("@/features/orders/pages/OrdersPage").then((m) => ({
       Component: m.CancelledOrdersPage,

@@ -1,8 +1,17 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from apps.orders.availability import ordering_status, validate_order_hours
 from apps.orders.delivery import set_origin
-from apps.orders.models import BranchOrderSettings, Order, OrderStatus, PaymentMethod
+from apps.orders.models import (
+    BranchOrderSettings,
+    OfferKind,
+    Order,
+    OrderOffer,
+    OrderStatus,
+    PaymentMethod,
+)
 from apps.orders.payments import stripe_ready
 from apps.orders.services import STATUS_PERMISSIONS, allowed_next
 from apps.orders.tracking import tracking_state
@@ -29,7 +38,7 @@ class OrderListSerializer(serializers.ModelSerializer):
     matching permission, contact details are blank and amounts null."""
 
     CONTACT_FIELDS = ("customer_phone", "customer_email", "delivery_address")
-    AMOUNT_FIELDS = ("total", "subtotal", "delivery_fee")
+    AMOUNT_FIELDS = ("total", "subtotal", "delivery_fee", "discount")
 
     id = serializers.UUIDField(source="public_id", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
@@ -85,6 +94,8 @@ class OrderDetailSerializer(OrderListSerializer):
             "items",
             "subtotal",
             "delivery_fee",
+            "discount",
+            "offer_name",
             "payment_method",
             "paid_at",
             "refunded_at",
@@ -306,6 +317,8 @@ class PublicOrderSerializer(serializers.ModelSerializer):
             "items",
             "subtotal",
             "delivery_fee",
+            "discount",
+            "offer_name",
             "total",
             "currency",
             "payment_method",
@@ -328,3 +341,51 @@ class PublicOrderSerializer(serializers.ModelSerializer):
 
     def get_branch(self, obj: Order) -> dict:
         return {"name": obj.branch.name, "phone": obj.branch.phone, "timezone": obj.branch.timezone}
+
+
+class OfferSerializer(serializers.ModelSerializer):
+    """A whole-order offer as staff manage it."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    class Meta:
+        model = OrderOffer
+        fields = [
+            "id",
+            "name",
+            "kind",
+            "kind_label",
+            "value",
+            "min_subtotal",
+            "starts_on",
+            "ends_on",
+            "active",
+            "updated_at",
+        ]
+        read_only_fields = ["updated_at"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Give the offer a name guests will see.")
+        return value
+
+    def validate(self, attrs):
+        get = lambda f, d=None: attrs.get(f, getattr(self.instance, f, d))  # noqa: E731
+        kind, value = get("kind"), get("value") or Decimal("0")
+        errors = {}
+        if get("min_subtotal") is not None and get("min_subtotal") < 0:
+            errors["min_subtotal"] = ["The minimum can't be below 0."]
+        if kind == OfferKind.PERCENT_OFF and not (0 < value <= 100):
+            errors["value"] = ["Enter a percentage from 1 to 100."]
+        elif kind == OfferKind.AMOUNT_OFF and value <= 0:
+            errors["value"] = ["Enter the amount to take off, e.g. 5.00."]
+        elif kind == OfferKind.FREE_DELIVERY:
+            attrs["value"] = Decimal("0")
+        start, end = get("starts_on"), get("ends_on")
+        if start and end and end < start:
+            errors["ends_on"] = ["The end date is before the start date."]
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs

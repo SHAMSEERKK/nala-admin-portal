@@ -478,6 +478,12 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                   <dt>Delivery</dt>
                   <dd className="tabular-nums">{formatMoney(o.delivery_fee, o.currency)}</dd>
                 </div>
+                {o.discount !== null && Number(o.discount) > 0 && (
+                  <div className="text-success-700 flex justify-between">
+                    <dt>{o.offer_name || "Offer"}</dt>
+                    <dd className="tabular-nums">-{formatMoney(o.discount, o.currency)}</dd>
+                  </div>
+                )}
                 <div className="text-ink flex justify-between text-base font-bold">
                   <dt>Total</dt>
                   <dd className="tabular-nums">{formatMoney(o.total, o.currency)}</dd>

@@ -33,6 +33,7 @@ import { useBranchQuery } from "@/hooks/useBranchQuery";
 import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
+import { prepareImage, UnreadableImageError } from "@/utils/image";
 import { formatMoney, parseMoney } from "@/utils/money";
 
 type Dialog = { mode: "create" } | { mode: "edit"; item: MenuItem };
@@ -357,6 +358,7 @@ function ProductFormDialog({
   );
   const [file, setFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<ApiError | null>(null);
 
@@ -387,7 +389,7 @@ function ProductFormDialog({
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (save.isPending) return;
+    if (save.isPending || preparing) return;
     const errors: Record<string, string> = {};
     if (!categoryId) errors.category = "Choose a category.";
     if (!name.trim()) errors.name = "Enter a product name.";
@@ -615,22 +617,36 @@ function ProductFormDialog({
             <input
               id="product-image"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="text-ink-soft block text-xs"
               onChange={(e) => {
                 const chosen = e.target.files?.[0] ?? null;
-                if (chosen && chosen.size > 5 * 1024 * 1024) {
-                  setClientErrors((c) => ({ ...c, image: "Images must be 5 MB or smaller." }));
-                  return;
-                }
                 setClientErrors((c) =>
                   Object.fromEntries(Object.entries(c).filter(([k]) => k !== "image")),
                 );
-                setFile(chosen);
-                setRemoveImage(false);
+                if (!chosen) return;
+                setPreparing(true);
+                // large phone photos are shrunk here, so any size can be chosen
+                prepareImage(chosen)
+                  .then((ready) => {
+                    if (ready.size > 5 * 1024 * 1024) throw new UnreadableImageError("too big");
+                    setFile(ready);
+                    setRemoveImage(false);
+                  })
+                  .catch(() => {
+                    setClientErrors((c) => ({
+                      ...c,
+                      image: "We couldn't read this photo. Save it as a JPG or PNG and try again.",
+                    }));
+                  })
+                  .finally(() => {
+                    setPreparing(false);
+                  });
               }}
             />
-            <p className="text-muted text-xs">JPG, PNG or WebP, up to 5 MB.</p>
+            <p className="text-muted text-xs">
+              {preparing ? "Preparing photo…" : "Any photo; large ones are resized automatically."}
+            </p>
             {errors.image && <p className="text-danger-700 text-xs font-medium">{errors.image}</p>}
             {(file ?? item?.image_url) && !removeImage && (
               <Button
