@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from apps.dining.api.public import PublicView, public_branch
 from apps.menu.models import MenuCategory
 from apps.orders.api import serializers as s
+from apps.orders.availability import closed_message, ordering_status
 from apps.orders.models import Order
 from apps.orders.services import LineRequest, get_settings, place_order
 from apps.orders.tracking import order_for_token
@@ -70,10 +71,27 @@ class PublicMenuView(PublicView):
                     ],
                 }
             )
+        hours = ordering_status(settings, branch)
+        accepting = settings.accepting_orders and hours["open"]
+        if not settings.accepting_orders:
+            closed = "We're not taking online orders right now. Please call us to order."
+        elif not hours["open"]:
+            closed = closed_message(hours["next_open"], branch)
+        else:
+            closed = ""
         return Response(
             {
                 "currency": branch.currency,
-                "accepting_orders": settings.accepting_orders,
+                # false outside the order hours too: the website shows closed_message
+                "accepting_orders": accepting,
+                "closed_message": closed,
+                "next_open": hours["next_open"].isoformat() if hours["next_open"] else None,
+                "order_hours": settings.order_hours,
+                "delivery_radius_miles": (
+                    str(settings.delivery_radius_miles)
+                    if settings.delivery_radius_miles is not None
+                    else None
+                ),
                 "delivery_fee": str(settings.delivery_fee),
                 "minimum_order": str(settings.minimum_order),
                 "max_quantity_per_item": settings.max_quantity_per_item,

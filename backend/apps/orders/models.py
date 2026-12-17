@@ -82,6 +82,24 @@ class BranchOrderSettings(TimeStampedModel):
     payment_note = models.CharField(
         max_length=200, default="Pay by card or cash when your order arrives."
     )
+    #: When the website takes orders, Monday first: 7 entries, each ``null`` (no orders that
+    #: day) or ``{"opens": "HH:MM", "closes": "HH:MM"}`` in the branch's timezone; a close at
+    #: or before the opening time runs past midnight. Empty: no limit (orders at any time).
+    order_hours = models.JSONField(default=list, blank=True)
+    #: Deliveries only within this distance of the restaurant (straight line, by postcode).
+    #: Null: no limit.
+    delivery_radius_miles = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.5"))],
+    )
+    #: Where the radius is measured from: the branch postcode's position, looked up when the
+    #: radius is saved (or the first time it's needed).
+    origin_postcode = models.CharField(max_length=10, blank=True)
+    origin_latitude = models.FloatField(null=True, blank=True)
+    origin_longitude = models.FloatField(null=True, blank=True)
 
     class Meta:
         verbose_name_plural = "branch order settings"

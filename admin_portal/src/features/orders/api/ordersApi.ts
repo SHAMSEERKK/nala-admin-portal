@@ -84,12 +84,23 @@ export interface OrderPage {
   counts: Record<OrderStatus, number>;
 }
 
+/** Monday first; null: no online orders that day. Empty: orders at any time. */
+export type OrderHours = ({ opens: string; closes: string } | null)[];
+
 export interface OrderSettings {
   accepting_orders: boolean;
   delivery_fee: string;
   minimum_order: string;
   max_quantity_per_item: number;
   payment_note: string;
+  order_hours: OrderHours;
+  /** null: deliver anywhere */
+  delivery_radius_miles: string | null;
+  /** read only: the branch postcode the radius is measured from */
+  origin_postcode: string;
+  /** read only: whether the order hours allow orders right now, and when they next open */
+  open_now: boolean;
+  next_open: string | null;
 }
 
 const O = "/admin/orders";

@@ -34,6 +34,8 @@ import type { ApiError } from "@/services/api-error";
 import { formatDateTime, formatTime } from "@/utils/datetime";
 import { formatMoney, parseMoney } from "@/utils/money";
 import { ORDER_STATUS } from "@/features/orders/status";
+import { OrderHoursField } from "@/features/orders/components/OrderHoursField";
+import { draftError, fromDraft, toDraft } from "@/features/orders/order-hours";
 
 /** The button that moves an order to each next step. */
 const NEXT_ACTION: Partial<Record<OrderStatus, string>> = {
@@ -669,6 +671,8 @@ const SETTINGS_FIELDS = [
   "minimum_order",
   "max_quantity_per_item",
   "payment_note",
+  "order_hours",
+  "delivery_radius_miles",
 ] as const;
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -679,6 +683,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title="Delivery settings"
       description="Online ordering rules for this branch."
+      size="lg"
     >
       {settings.isPending ? (
         <ListSkeleton label="Loading settings" />
@@ -700,6 +705,9 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
   const [minimum, setMinimum] = useState(initial.minimum_order);
   const [maxQty, setMaxQty] = useState(String(initial.max_quantity_per_item));
   const [note, setNote] = useState(initial.payment_note);
+  const [limited, setLimited] = useState(initial.order_hours.length === 7);
+  const [days, setDays] = useState(() => toDraft(initial.order_hours));
+  const [radius, setRadius] = useState(initial.delivery_radius_miles ?? "");
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<ApiError | null>(null);
   const save = useBranchMutation(updateOrderSettings, {
@@ -718,6 +726,15 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
     if (parsedFee === null) errors.delivery_fee = "Enter an amount, e.g. 3.50.";
     if (parsedMin === null) errors.minimum_order = "Enter an amount, e.g. 15.00.";
     if (parsedQty === null || parsedQty < 1) errors.max_quantity_per_item = "Enter 1 or more.";
+    const hoursError = limited ? draftError(days) : null;
+    if (hoursError) errors.order_hours = hoursError;
+    const radiusText = radius.trim();
+    const parsedRadius = radiusText === "" ? null : Number(radiusText);
+    if (
+      parsedRadius !== null &&
+      (!Number.isFinite(parsedRadius) || parsedRadius < 0.5 || parsedRadius > 100)
+    )
+      errors.delivery_radius_miles = "Enter miles between 0.5 and 100, or leave it empty.";
     setClientErrors(errors);
     setServerError(null);
     if (Object.keys(errors).length > 0 || !parsedFee || !parsedMin || !parsedQty) return;
@@ -727,6 +744,8 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
       minimum_order: parsedMin,
       max_quantity_per_item: parsedQty,
       payment_note: note.trim(),
+      order_hours: limited ? fromDraft(days) : [],
+      delivery_radius_miles: parsedRadius === null ? null : parsedRadius.toFixed(1),
     });
   };
   const errors = mergeErrors(clientErrors, serverError);
@@ -771,6 +790,28 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
           }}
         />
       </div>
+      <OrderHoursField
+        limited={limited}
+        onLimitedChange={setLimited}
+        days={days}
+        onChange={setDays}
+        error={errors.order_hours}
+      />
+      <InputField
+        label="Delivery radius (miles)"
+        inputMode="decimal"
+        value={radius}
+        placeholder="No limit"
+        error={errors.delivery_radius_miles}
+        hint={
+          initial.origin_postcode
+            ? `Measured in a straight line from ${initial.origin_postcode}. Leave empty to deliver anywhere.`
+            : "Measured in a straight line from the branch postcode (Settings → General). Leave empty to deliver anywhere."
+        }
+        onChange={(e) => {
+          setRadius(e.target.value);
+        }}
+      />
       <InputField
         label="Payment note"
         maxLength={200}

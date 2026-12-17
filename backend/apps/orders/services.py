@@ -1,10 +1,12 @@
 """Order placement and the order lifecycle.
 
-Placing an order: prices always come from the current menu, never from the browser; every
-product must belong to the branch, be on the menu and available; an option must be chosen
-where the product has options; the minimum order applies. An Idempotency-Key makes a
-repeated submission (double click, refresh, retry) return the first order instead of
-creating a second one.
+Placing an order: ordering must be switched on and within the branch's order hours; the
+address must be inside the delivery radius (when one is set); prices always come from the
+current menu, never from the browser; every product must belong to the branch, be on the
+menu and available; an option must be chosen where the product has options; the minimum
+order applies. The guest gets a confirmation email and the restaurant a new-order alert.
+An Idempotency-Key makes a repeated submission (double click, refresh, retry) return the
+first order instead of creating a second one.
 
 Status changes go through ``set_status`` only, under a row lock, following TRANSITIONS.
 """
@@ -19,7 +21,10 @@ from psycopg import errors as pg_errors
 
 from apps.branches.models import Branch
 from apps.core.exceptions import BusinessRuleViolation, ConflictError
+from apps.core.mail import queue_staff_alert
 from apps.menu.models import MenuItem
+from apps.orders.availability import closed_message, ordering_status
+from apps.orders.delivery import check_delivery_area
 from apps.orders.models import BranchOrderSettings, Order, OrderEvent, OrderItem, OrderStatus
 from apps.orders.notifications import queue_confirmation, queue_status_update
 from apps.orders.tracking import issue_tracking_token
@@ -104,6 +109,13 @@ def place_order(
             "We're not taking online orders right now. Please call us to order.",
             code="not_accepting_orders",
         )
+    hours = ordering_status(settings, branch)
+    if not hours["open"]:
+        raise BusinessRuleViolation(
+            closed_message(hours["next_open"], branch),
+            code="ordering_closed",
+            next_open=hours["next_open"].isoformat() if hours["next_open"] else None,
+        )
     if not lines:
         raise BusinessRuleViolation("Your order is empty.", code="empty_order")
 
@@ -177,6 +189,7 @@ def place_order(
             code="below_minimum",
             minimum=str(settings.minimum_order),
         )
+    check_delivery_area(settings, branch, delivery_address)
     fee = settings.delivery_fee
 
     try:
@@ -198,6 +211,7 @@ def place_order(
             OrderEvent.objects.create(order=order, to_status=S.NEW, reason="Placed online")
             token = issue_tracking_token(order)
             queue_confirmation(order, token)
+            queue_new_order_alert(order, rows)
     except IntegrityError as exc:
         # Same key submitted twice at once: return the order that won.
         if isinstance(exc.__cause__, pg_errors.UniqueViolation) and idempotency_key:
@@ -206,6 +220,43 @@ def place_order(
                 return existing, False, None
         raise
     return order, True, token
+
+
+def queue_new_order_alert(order: Order, rows: list[dict]) -> bool:
+    """Email the restaurant (the branch email) about a new online order."""
+    total = money(order.total, order.currency)
+    items = "; ".join(
+        f"{r['quantity']} x {r['name']}" + (f" ({r['variant_name']})" if r["variant_name"] else "")
+        for r in rows
+    )
+    return queue_staff_alert(
+        subject=f"New online order {order.reference}: {total}, {order.customer_name}",
+        template="staff_alert",
+        context={
+            "eyebrow": "New online order",
+            "headline": f"{order.customer_name} ordered for delivery ({total})",
+            "intro": "A new delivery order came in from the website. Accept it in the admin "
+            "portal so the guest knows it's on its way.",
+            "rows": [
+                ("Order", order.reference),
+                ("Items", items),
+                ("Subtotal", money(order.subtotal, order.currency)),
+                ("Delivery", money(order.delivery_fee, order.currency)),
+                ("Total", f"{total} (pay on delivery)"),
+                ("Guest", order.customer_name),
+                ("Phone", order.customer_phone),
+                ("Email", order.customer_email),
+                ("Address", order.delivery_address),
+            ],
+            "requests": order.customer_notes,
+            "requests_label": "Order notes",
+            "guest_email": order.customer_email,
+            "footer": "Ordered on the website. Reply to this email to write to the guest.",
+            "admin_path": "/orders",
+        },
+        branch=order.branch,
+        reply_to=order.customer_email,
+    )
 
 
 #: Permission needed to move an order to each status.

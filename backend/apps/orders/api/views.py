@@ -147,7 +147,8 @@ class OrderSettingsView(OrdersView):
         settings = get_settings(request.branch)
         ser = s.OrderSettingsSerializer(settings, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
-        ser.save()
+        with transaction.atomic():
+            ser.save()
         audit(request.user, request.branch, "orders.settings_updated", settings, request.data)
         return Response(ser.data)
 

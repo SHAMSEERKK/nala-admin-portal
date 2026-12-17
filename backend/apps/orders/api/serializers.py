@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.orders.availability import ordering_status, validate_order_hours
+from apps.orders.delivery import set_origin
 from apps.orders.models import BranchOrderSettings, Order, OrderStatus
 from apps.orders.services import STATUS_PERMISSIONS, allowed_next
 from apps.orders.tracking import tracking_state
@@ -145,6 +147,14 @@ class OrderNotesSerializer(serializers.Serializer):
 
 
 class OrderSettingsSerializer(serializers.ModelSerializer):
+    """``origin_*`` (read only): where the delivery radius is measured from, looked up from
+    the branch postcode when a radius is saved. ``open_now`` / ``next_open``: the order
+    hours as they stand right now."""
+
+    order_hours = serializers.JSONField(required=False)
+    open_now = serializers.SerializerMethodField()
+    next_open = serializers.SerializerMethodField()
+
     class Meta:
         model = BranchOrderSettings
         fields = [
@@ -153,8 +163,56 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             "minimum_order",
             "max_quantity_per_item",
             "payment_note",
+            "order_hours",
+            "delivery_radius_miles",
+            "origin_postcode",
+            "origin_latitude",
+            "origin_longitude",
+            "open_now",
+            "next_open",
         ]
-        extra_kwargs = {"max_quantity_per_item": {"min_value": 1, "max_value": 99}}
+        read_only_fields = ["origin_postcode", "origin_latitude", "origin_longitude"]
+        extra_kwargs = {
+            "max_quantity_per_item": {"min_value": 1, "max_value": 99},
+            "delivery_radius_miles": {"max_value": 100},
+        }
+
+    def validate_order_hours(self, value):
+        try:
+            return validate_order_hours(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
+    def _status(self, obj):
+        if not hasattr(self, "_hours_status"):
+            self._hours_status = ordering_status(obj, obj.branch)
+        return self._hours_status
+
+    def get_open_now(self, obj) -> bool:
+        return self._status(obj)["open"]
+
+    def get_next_open(self, obj):
+        when = self._status(obj)["next_open"]
+        return when.isoformat() if when else None
+
+    def save(self, **kwargs):
+        settings = super().save(**kwargs)
+        if settings.delivery_radius_miles is not None:
+            # (Re)measure from the branch postcode; it may have changed since.
+            if set_origin(settings, settings.branch):
+                settings.save(
+                    update_fields=["origin_postcode", "origin_latitude", "origin_longitude"]
+                )
+            elif settings.origin_latitude is None:
+                raise serializers.ValidationError(
+                    {
+                        "delivery_radius_miles": [
+                            "We couldn't find the restaurant's postcode to measure from. "
+                            "Check the postcode in Settings, then try again."
+                        ]
+                    }
+                )
+        return settings
 
 
 # --- public (customer website) ----------------------------------------------------------------
