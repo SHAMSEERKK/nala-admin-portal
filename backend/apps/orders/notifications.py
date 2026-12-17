@@ -54,7 +54,7 @@ def _dispatch(notification: OrderNotification, token: str | None) -> None:
     transaction.on_commit(send)
 
 
-def queue_confirmation(order: Order, token: str) -> OrderNotification:
+def queue_confirmation(order: Order, token: str | None) -> OrderNotification:
     notification = OrderNotification.objects.create(
         order=order, kind=NotificationKind.CONFIRMATION, recipient=order.customer_email
     )

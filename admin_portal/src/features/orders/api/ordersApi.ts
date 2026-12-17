@@ -9,7 +9,10 @@ export type OrderStatus =
   | "out_for_delivery"
   | "completed"
   | "rejected"
-  | "cancelled";
+  | "cancelled"
+  // online payment not finished: never listed for staff
+  | "awaiting_payment"
+  | "payment_abandoned";
 
 /** Contact fields are "" and amounts null for people who may not see them. */
 export interface OrderListItem {
@@ -63,7 +66,9 @@ export interface OrderDetail extends OrderListItem {
   items: OrderLine[];
   subtotal: string | null;
   delivery_fee: string | null;
-  payment_method: string;
+  payment_method: "pay_on_delivery" | "card_online";
+  paid_at: string | null;
+  refunded_at: string | null;
   accepted_at: string | null;
   preparing_at: string | null;
   ready_at: string | null;
@@ -99,6 +104,11 @@ export interface OrderSettings {
   /** read only: the branch postcode the radius is measured from */
   origin_postcode: string;
   /** read only: whether the order hours allow orders right now, and when they next open */
+  /** online card payment (Stripe) and pay on delivery; at least one stays on */
+  pay_online: boolean;
+  pay_on_delivery: boolean;
+  /** read only: the server has its Stripe keys, so online payment can be switched on */
+  stripe_ready: boolean;
   open_now: boolean;
   next_open: string | null;
 }

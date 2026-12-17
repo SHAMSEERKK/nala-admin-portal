@@ -1,6 +1,6 @@
 {% autoescape off %}{{ headline }}
 
-Order {{ order.reference }}{% if status == "rejected" or status == "cancelled" %}{% if order.cancellation_reason %}: {{ order.cancellation_reason }}{% endif %}. Nothing has been charged.{% else %}. Follow it with the tracking link in your confirmation email.{% endif %}
+Order {{ order.reference }}{% if status == "rejected" or status == "cancelled" %}{% if order.cancellation_reason %}: {{ order.cancellation_reason }}{% endif %}. {% if order.payment_method == 'card_online' and order.payment_status != 'unpaid' %}Your card payment is refunded in full; it can take 5 to 10 days to reach your account.{% else %}Nothing has been charged.{% endif %}{% else %}. Follow it with the tracking link in your confirmation email.{% endif %}
 
 Questions?{% if branch.phone %} Call {{ branch.name }} on {{ branch.phone }}.{% else %} Reply to this email.{% endif %}
 {% endautoescape %}

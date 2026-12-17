@@ -4,17 +4,22 @@ Placing an order: ordering must be switched on and within the branch's order hou
 address must be inside the delivery radius (when one is set); prices always come from the
 current menu, never from the browser; every product must belong to the branch, be on the
 menu and available; an option must be chosen where the product has options; the minimum
-order applies. The guest gets a confirmation email and the restaurant a new-order alert.
+order applies. The guest gets a confirmation email and the restaurant a new-order alert:
+at once for pay-on-delivery orders, and once Stripe confirms payment for online ones
+(apps.orders.payments).
 An Idempotency-Key makes a repeated submission (double click, refresh, retry) return the
 first order instead of creating a second one.
 
 Status changes go through ``set_status`` only, under a row lock, following TRANSITIONS.
 """
 
+import logging
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
+import stripe
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from psycopg import errors as pg_errors
@@ -23,13 +28,23 @@ from apps.branches.models import Branch
 from apps.core.exceptions import BusinessRuleViolation, ConflictError
 from apps.core.mail import queue_staff_alert
 from apps.menu.models import MenuItem
+from apps.orders import payments
 from apps.orders.availability import closed_message, ordering_status
 from apps.orders.delivery import check_delivery_area
-from apps.orders.models import BranchOrderSettings, Order, OrderEvent, OrderItem, OrderStatus
+from apps.orders.models import (
+    BranchOrderSettings,
+    Order,
+    OrderEvent,
+    OrderItem,
+    OrderStatus,
+    PaymentMethod,
+    PaymentStatus,
+)
 from apps.orders.notifications import queue_confirmation, queue_status_update
 from apps.orders.tracking import issue_tracking_token
 
 S = OrderStatus
+logger = logging.getLogger(__name__)
 CENT = Decimal("0.01")
 
 #: Allowed next statuses. Delivery flow: New -> Accepted -> Preparing -> Ready ->
@@ -91,6 +106,7 @@ def place_order(
     delivery_address: str,
     customer_notes: str = "",
     idempotency_key: str | None = None,
+    payment_method: str | None = None,
 ) -> tuple[Order, bool, str | None]:
     """Create an online delivery order. Returns (order, created, tracking token).
 
@@ -118,6 +134,18 @@ def place_order(
         )
     if not lines:
         raise BusinessRuleViolation("Your order is empty.", code="empty_order")
+    method = payment_method or (
+        PaymentMethod.PAY_ON_DELIVERY if settings.pay_on_delivery else PaymentMethod.CARD_ONLINE
+    )
+    online_ok = settings.pay_online and payments.stripe_ready()
+    if (method == PaymentMethod.CARD_ONLINE and not online_ok) or (
+        method == PaymentMethod.PAY_ON_DELIVERY and not settings.pay_on_delivery
+    ):
+        raise BusinessRuleViolation(
+            "That way of paying isn't available. Please choose another.",
+            code="payment_method_unavailable",
+        )
+    online = method == PaymentMethod.CARD_ONLINE
 
     products = {
         p.public_id: p
@@ -206,12 +234,23 @@ def place_order(
                 delivery_fee=fee,
                 total=subtotal + fee,
                 idempotency_key=idempotency_key,
+                payment_method=method,
+                status=S.AWAITING_PAYMENT if online else S.NEW,
             )
             OrderItem.objects.bulk_create(OrderItem(order=order, **r) for r in rows)
-            OrderEvent.objects.create(order=order, to_status=S.NEW, reason="Placed online")
+            OrderEvent.objects.create(
+                order=order,
+                to_status=order.status,
+                reason="Placed online, paying by card" if online else "Placed online",
+            )
             token = issue_tracking_token(order)
-            queue_confirmation(order, token)
-            queue_new_order_alert(order, rows)
+            if online:
+                # Emails wait for the payment; the token waits with them (for the email's
+                # tracking link) and is never stored in the database.
+                cache.set(_token_key(order), token, PENDING_TOKEN_SECONDS)
+            else:
+                queue_confirmation(order, token)
+                queue_new_order_alert(order)
     except IntegrityError as exc:
         # Same key submitted twice at once: return the order that won.
         if isinstance(exc.__cause__, pg_errors.UniqueViolation) and idempotency_key:
@@ -222,27 +261,80 @@ def place_order(
     return order, True, token
 
 
-def queue_new_order_alert(order: Order, rows: list[dict]) -> bool:
+#: How long a paying guest's tracking token waits for the payment (beyond Stripe's 24h max).
+PENDING_TOKEN_SECONDS = 60 * 60 * 25
+
+
+def _token_key(order: Order) -> str:
+    return f"order-pending-token:{order.public_id}"
+
+
+def mark_paid(order: Order, *, payment_intent: str) -> bool:
+    """Stripe confirmed the payment: the order goes to the restaurant as NEW and PAID, and
+    the emails go out. Repeats (Stripe retries webhooks) change nothing. Returns whether it
+    changed the order."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.payment_status != PaymentStatus.UNPAID:
+            return False
+        frm = order.status
+        order.payment_status = PaymentStatus.PAID
+        order.paid_at = timezone.now()
+        order.stripe_payment_intent = payment_intent or ""
+        if frm in (S.AWAITING_PAYMENT, S.PAYMENT_ABANDONED):
+            order.status = S.NEW
+        order.save()
+        OrderEvent.objects.create(
+            order=order, from_status=frm, to_status=order.status, reason="Paid online by card"
+        )
+        token = cache.get(_token_key(order))
+        queue_confirmation(order, token)
+        queue_new_order_alert(order)
+    cache.delete(_token_key(order))
+    return True
+
+
+def mark_abandoned(order: Order) -> bool:
+    """The guest left Stripe's page without paying and it expired."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status != S.AWAITING_PAYMENT:
+            return False
+        order.status = S.PAYMENT_ABANDONED
+        order.save(update_fields=["status", "updated_at"])
+        OrderEvent.objects.create(
+            order=order,
+            from_status=S.AWAITING_PAYMENT,
+            to_status=S.PAYMENT_ABANDONED,
+            reason="Payment page expired unpaid",
+        )
+    cache.delete(_token_key(order))
+    return True
+
+
+def queue_new_order_alert(order: Order) -> bool:
     """Email the restaurant (the branch email) about a new online order."""
     total = money(order.total, order.currency)
     items = "; ".join(
-        f"{r['quantity']} x {r['name']}" + (f" ({r['variant_name']})" if r["variant_name"] else "")
-        for r in rows
+        f"{i.quantity} x {i.name}" + (f" ({i.variant_name})" if i.variant_name else "")
+        for i in order.items.all()
     )
+    paid = order.payment_status == PaymentStatus.PAID
     return queue_staff_alert(
         subject=f"New online order {order.reference}: {total}, {order.customer_name}",
         template="staff_alert",
         context={
             "eyebrow": "New online order",
             "headline": f"{order.customer_name} ordered for delivery ({total})",
-            "intro": "A new delivery order came in from the website. Accept it in the admin "
-            "portal so the guest knows it's on its way.",
+            "intro": "A new delivery order came in from the website"
+            + (", paid online by card" if paid else "")
+            + ". Accept it in the admin portal so the guest knows it's on its way.",
             "rows": [
                 ("Order", order.reference),
                 ("Items", items),
                 ("Subtotal", money(order.subtotal, order.currency)),
                 ("Delivery", money(order.delivery_fee, order.currency)),
-                ("Total", f"{total} (pay on delivery)"),
+                ("Total", f"{total} (paid online)" if paid else f"{total} (pay on delivery)"),
                 ("Guest", order.customer_name),
                 ("Phone", order.customer_phone),
                 ("Email", order.customer_email),
@@ -301,4 +393,38 @@ def set_status(order: Order, to: str, actor=None, *, reason: str = "") -> Order:
         )
         # Guest emails follow real status changes only (switched off unless enabled).
         queue_status_update(order)
+    if to in NEEDS_REASON and order.payment_status == PaymentStatus.PAID:
+        refund_order(order, actor)
     return order
+
+
+def refund_order(order: Order, actor=None) -> bool:
+    """Refund a paid online order in full (a rejected or cancelled one). If Stripe refuses,
+    the order says so in its history, for staff to refund it from the Stripe dashboard."""
+    if order.payment_method != PaymentMethod.CARD_ONLINE or not order.stripe_payment_intent:
+        return False
+    staff = actor if getattr(actor, "is_authenticated", False) else None
+    try:
+        refund_id = payments.refund(order)
+    except stripe.StripeError as exc:
+        logger.exception("Refund failed for %s", order.reference)
+        OrderEvent.objects.create(
+            order=order,
+            from_status=order.status,
+            to_status=order.status,
+            actor=staff,
+            reason=f"Refund failed, refund it in Stripe: {exc}"[:255],
+        )
+        return False
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.REFUNDED, refunded_at=timezone.now()
+    )
+    order.refresh_from_db()
+    OrderEvent.objects.create(
+        order=order,
+        from_status=order.status,
+        to_status=order.status,
+        actor=staff,
+        reason=f"Refunded in full ({refund_id})"[:255],
+    )
+    return True

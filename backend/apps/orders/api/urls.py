@@ -20,4 +20,5 @@ public_urlpatterns = [
     path("branches/<str:branch>/menu/", public.PublicMenuView.as_view(), name="menu"),
     path("branches/<str:branch>/orders/", public.PublicOrderCreateView.as_view(), name="orders"),
     path("track/", public.PublicOrderTrackView.as_view(), name="track"),
+    path("payments/stripe/webhook/", public.StripeWebhookView.as_view(), name="stripe-webhook"),
 ]

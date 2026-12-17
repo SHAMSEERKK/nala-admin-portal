@@ -32,6 +32,10 @@ class OrderStatus(models.TextChoices):
     COMPLETED = "completed", "Completed"
     REJECTED = "rejected", "Rejected"
     CANCELLED = "cancelled", "Cancelled"
+    #: Paying online: placed, but the guest hasn't finished paying at Stripe yet.
+    AWAITING_PAYMENT = "awaiting_payment", "Awaiting payment"
+    #: Paying online: the guest left Stripe's payment page without paying (it expired).
+    PAYMENT_ABANDONED = "payment_abandoned", "Payment not completed"
 
 
 #: Still being handled (shown as "active" to staff).
@@ -45,6 +49,8 @@ ACTIVE_STATUSES = frozenset(
     }
 )
 CLOSED_STATUSES = frozenset({OrderStatus.COMPLETED, OrderStatus.REJECTED, OrderStatus.CANCELLED})
+#: Online-payment orders that were never paid: kept for the record, never shown to staff.
+UNPAID_ONLINE_STATUSES = frozenset({OrderStatus.AWAITING_PAYMENT, OrderStatus.PAYMENT_ABANDONED})
 
 
 class Fulfilment(models.TextChoices):
@@ -53,6 +59,7 @@ class Fulfilment(models.TextChoices):
 
 class PaymentMethod(models.TextChoices):
     PAY_ON_DELIVERY = "pay_on_delivery", "Pay on delivery"
+    CARD_ONLINE = "card_online", "Paid online (card)"
 
 
 class PaymentStatus(models.TextChoices):
@@ -100,6 +107,10 @@ class BranchOrderSettings(TimeStampedModel):
     origin_postcode = models.CharField(max_length=10, blank=True)
     origin_latitude = models.FloatField(null=True, blank=True)
     origin_longitude = models.FloatField(null=True, blank=True)
+    #: How guests may pay: online by card (Stripe; needs the server's Stripe keys) and/or
+    #: by card or cash on delivery. At least one is on.
+    pay_online = models.BooleanField(default=False)
+    pay_on_delivery = models.BooleanField(default=True)
 
     class Meta:
         verbose_name_plural = "branch order settings"
@@ -135,13 +146,19 @@ class Order(PublicIdModel, TimeStampedModel):
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
     total = models.DecimalField(max_digits=10, decimal_places=2)
-    # Payment: not taken online yet. A future gateway sets these (and may add a Payment table).
+    # Payment: on delivery, or online by card through Stripe Checkout (apps.orders.payments).
     payment_method = models.CharField(
         max_length=30, choices=PaymentMethod.choices, default=PaymentMethod.PAY_ON_DELIVERY
     )
     payment_status = models.CharField(
         max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID
     )
+    #: Stripe Checkout: the payment page this order was sent to, and the payment once made.
+    stripe_session_id = models.CharField(max_length=255, blank=True, db_index=True)
+    stripe_checkout_url = models.URLField(max_length=1000, blank=True)
+    stripe_payment_intent = models.CharField(max_length=255, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
 
     # NULL (not "") when absent: the unique constraint below applies to real keys only.
     idempotency_key = models.CharField(max_length=100, null=True, blank=True)  # noqa: DJ001

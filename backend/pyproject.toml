@@ -12,6 +12,7 @@ dependencies = [
     "gunicorn>=27.0.1",
     "psycopg[binary,pool]>=3.3.9",
     "redis>=8.2.0",
+    "stripe>=12",
     "tzdata>=2026.6",
 ]
 

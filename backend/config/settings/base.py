@@ -318,6 +318,13 @@ ORDER_TRACKING_DAYS = env_int("ORDER_TRACKING_DAYS", default=30)
 #: Emails on each status change (accepted, out for delivery ...): built in, off by default.
 ORDER_STATUS_EMAILS = env_bool("ORDER_STATUS_EMAILS", default=False)
 
+# Online card payments (Stripe Checkout). Both blank: online payment can't be switched on.
+STRIPE_SECRET_KEY = env_str("STRIPE_SECRET_KEY", default="")
+#: Signing secret of the webhook endpoint set up in Stripe (…/public/payments/stripe/webhook/).
+STRIPE_WEBHOOK_SECRET = env_str("STRIPE_WEBHOOK_SECRET", default="")
+#: How long the guest has to pay on Stripe's page (Stripe allows 30 minutes to 24 hours).
+STRIPE_CHECKOUT_MINUTES = env_int("STRIPE_CHECKOUT_MINUTES", default=30)
+
 # The branch the customer website serves when it asks for the "default" branch (bookings,
 # menu, orders, tracking). Single-branch for now; per-branch websites can instead address a
 # branch by id again, without code changes.

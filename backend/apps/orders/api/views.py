@@ -22,7 +22,13 @@ from apps.accounts.permissions import HasActionPermission
 from apps.branches.context import BranchScopedMixin
 from apps.core.models import audit
 from apps.orders.api import serializers as s
-from apps.orders.models import ACTIVE_STATUSES, CLOSED_STATUSES, Order, OrderStatus
+from apps.orders.models import (
+    ACTIVE_STATUSES,
+    CLOSED_STATUSES,
+    UNPAID_ONLINE_STATUSES,
+    Order,
+    OrderStatus,
+)
 from apps.orders.notifications import queue_confirmation
 from apps.orders.services import STATUS_PERMISSIONS, get_settings, set_status
 from apps.orders.tracking import issue_tracking_token, revoke_tracking
@@ -41,7 +47,10 @@ class OrdersView(BranchScopedMixin, APIView):
     required_permissions = {"GET": P + "view_orders", "*": P + "edit_orders"}
 
     def orders(self):
-        return Order.objects.filter(branch=self.request.branch)
+        # Online-payment orders reach staff only once paid.
+        return Order.objects.filter(branch=self.request.branch).exclude(
+            status__in=UNPAID_ONLINE_STATUSES
+        )
 
     def ctx(self) -> dict:
         return {"can": get_access(self.request.user).codes(self.request.branch)}

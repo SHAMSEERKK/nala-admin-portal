@@ -13,10 +13,17 @@ from rest_framework.response import Response
 
 from apps.dining.api.public import PublicView, public_branch
 from apps.menu.models import MenuCategory
+from apps.orders import payments
 from apps.orders.api import serializers as s
 from apps.orders.availability import closed_message, ordering_status
-from apps.orders.models import Order
-from apps.orders.services import LineRequest, get_settings, place_order
+from apps.orders.models import Order, OrderStatus
+from apps.orders.services import (
+    LineRequest,
+    get_settings,
+    mark_abandoned,
+    mark_paid,
+    place_order,
+)
 from apps.orders.tracking import order_for_token
 
 
@@ -96,6 +103,11 @@ class PublicMenuView(PublicView):
                 "minimum_order": str(settings.minimum_order),
                 "max_quantity_per_item": settings.max_quantity_per_item,
                 "payment_note": settings.payment_note,
+                # how the guest may pay: "card_online" (Stripe) and/or "pay_on_delivery"
+                "payment_options": [
+                    *(["card_online"] if settings.pay_online and payments.stripe_ready() else []),
+                    *(["pay_on_delivery"] if settings.pay_on_delivery else []),
+                ],
                 "categories": data,
             }
         )
@@ -129,11 +141,22 @@ class PublicOrderCreateView(PublicView):
             delivery_address=data["delivery_address"],
             customer_notes=data.get("customer_notes", ""),
             idempotency_key=f"public:{key}" if key else None,
+            payment_method=data.get("payment_method"),
         )
         order = Order.objects.prefetch_related("items").select_related("branch").get(pk=order.pk)
+        payment_url = None
+        if order.status == OrderStatus.AWAITING_PAYMENT:
+            try:
+                # A repeat of the same request reuses the page already opened.
+                payment_url = order.stripe_checkout_url or payments.create_checkout(order)
+            except Exception:
+                mark_abandoned(order)
+                raise
         data = s.PublicOrderSerializer(order).data
         # Returned once, to the browser that placed the order (it's also in the email).
         data["tracking_token"] = token
+        # Paying online: send the guest here to pay (the order reaches the restaurant once paid).
+        data["payment_url"] = payment_url
         return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -157,3 +180,32 @@ class PublicOrderTrackView(PublicView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(s.PublicOrderSerializer(order).data)
+
+
+class StripeWebhookView(PublicView):
+    """Stripe's payment results (signed with STRIPE_WEBHOOK_SECRET; anything unsigned or
+    wrongly signed is refused). Set it up in Stripe for checkout.session.completed and
+    checkout.session.expired, at /api/v1/public/payments/stripe/webhook/."""
+
+    throttle_classes: list = []
+
+    def post(self, request):
+        event = payments.verify_event(request.body, request.headers.get("Stripe-Signature"))
+        if event is None:
+            return Response({"detail": "Invalid signature."}, status=status.HTTP_400_BAD_REQUEST)
+        session = event["data"]["object"]
+        order = (
+            Order.objects.filter(stripe_session_id=session.get("id")).first()
+            if event["type"].startswith("checkout.session.")
+            else None
+        )
+        if order is not None:
+            if (
+                event["type"] == "checkout.session.completed"
+                and session.get("payment_status") == "paid"
+            ):
+                mark_paid(order, payment_intent=session.get("payment_intent") or "")
+            elif event["type"] == "checkout.session.expired":
+                mark_abandoned(order)
+        # Everything else (and sessions that aren't ours) is acknowledged and ignored.
+        return Response({"received": True})

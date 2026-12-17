@@ -21,7 +21,7 @@ from apps.branches.serializers import BranchSerializer
 from apps.dining.models import Reservation, ReservationStatus
 from apps.inventory.services.queries import alert_count
 from apps.orders.api.views import day_range
-from apps.orders.models import Order, OrderStatus
+from apps.orders.models import UNPAID_ONLINE_STATUSES, Order, OrderStatus
 
 METRIC_KEYS = ("revenue_today", "orders_today", "active_reservations", "inventory_alerts")
 
@@ -61,7 +61,9 @@ class DashboardSummaryView(BranchScopedMixin, APIView):
             ).count()
         # Today's online orders and their value (rejected and cancelled orders excluded).
         start, end = day_range(branch, local_now.date())
-        todays = Order.objects.filter(branch=branch, created_at__gte=start, created_at__lt=end)
+        todays = Order.objects.filter(
+            branch=branch, created_at__gte=start, created_at__lt=end
+        ).exclude(status__in=UNPAID_ONLINE_STATUSES)
         if "orders.view_orders" in can:
             metrics["orders_today"] = todays.count()
         if "dashboard.view_sales" in can:

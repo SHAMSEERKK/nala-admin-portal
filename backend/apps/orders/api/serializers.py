@@ -2,7 +2,8 @@ from rest_framework import serializers
 
 from apps.orders.availability import ordering_status, validate_order_hours
 from apps.orders.delivery import set_origin
-from apps.orders.models import BranchOrderSettings, Order, OrderStatus
+from apps.orders.models import BranchOrderSettings, Order, OrderStatus, PaymentMethod
+from apps.orders.payments import stripe_ready
 from apps.orders.services import STATUS_PERMISSIONS, allowed_next
 from apps.orders.tracking import tracking_state
 
@@ -85,6 +86,8 @@ class OrderDetailSerializer(OrderListSerializer):
             "subtotal",
             "delivery_fee",
             "payment_method",
+            "paid_at",
+            "refunded_at",
             "accepted_at",
             "preparing_at",
             "ready_at",
@@ -152,6 +155,8 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
     hours as they stand right now."""
 
     order_hours = serializers.JSONField(required=False)
+    #: whether the server has its Stripe keys (online payment can only be on when it does)
+    stripe_ready = serializers.SerializerMethodField()
     open_now = serializers.SerializerMethodField()
     next_open = serializers.SerializerMethodField()
 
@@ -168,6 +173,9 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             "origin_postcode",
             "origin_latitude",
             "origin_longitude",
+            "pay_online",
+            "pay_on_delivery",
+            "stripe_ready",
             "open_now",
             "next_open",
         ]
@@ -182,6 +190,24 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             return validate_order_hours(value)
         except ValueError as exc:
             raise serializers.ValidationError(str(exc)) from exc
+
+    def get_stripe_ready(self, obj) -> bool:
+        return stripe_ready()
+
+    def validate(self, attrs):
+        online = attrs.get("pay_online", self.instance.pay_online if self.instance else False)
+        delivery = attrs.get(
+            "pay_on_delivery", self.instance.pay_on_delivery if self.instance else True
+        )
+        if not online and not delivery:
+            raise serializers.ValidationError(
+                {"pay_on_delivery": ["Keep at least one way to pay switched on."]}
+            )
+        if attrs.get("pay_online") and not stripe_ready():
+            raise serializers.ValidationError(
+                {"pay_online": ["Online payment needs the Stripe keys on the server first."]}
+            )
+        return attrs
 
     def _status(self, obj):
         if not hasattr(self, "_hours_status"):
@@ -235,6 +261,8 @@ class PublicOrderCreateSerializer(serializers.Serializer):
     customer_phone = serializers.RegexField(PHONE, max_length=30)
     delivery_address = serializers.CharField(min_length=10, max_length=500)
     customer_notes = serializers.CharField(max_length=500, allow_blank=True, required=False)
+    #: card_online: pay now on Stripe's page; pay_on_delivery. Omitted: the branch's default.
+    payment_method = serializers.ChoiceField(choices=PaymentMethod.choices, required=False)
 
     def validate_customer_phone(self, value: str) -> str:
         if sum(c.isdigit() for c in value) < 10:

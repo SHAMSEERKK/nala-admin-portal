@@ -33,7 +33,7 @@ import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatDateTime, formatTime } from "@/utils/datetime";
 import { formatMoney, parseMoney } from "@/utils/money";
-import { ORDER_STATUS } from "@/features/orders/status";
+import { ORDER_STATUS, paymentBadge } from "@/features/orders/status";
 import { OrderHoursField } from "@/features/orders/components/OrderHoursField";
 import { draftError, fromDraft, toDraft } from "@/features/orders/order-hours";
 
@@ -360,7 +360,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <OrderStatusBadge status={o.status} />
             <Badge>Delivery</Badge>
-            <Badge tone="warning">Pay on delivery · {o.payment_status}</Badge>
+            <Badge tone={paymentBadge(o).tone}>{paymentBadge(o).label}</Badge>
           </div>
 
           {endError && !ending && <FormAlert error={endError} />}
@@ -673,6 +673,8 @@ const SETTINGS_FIELDS = [
   "payment_note",
   "order_hours",
   "delivery_radius_miles",
+  "pay_online",
+  "pay_on_delivery",
 ] as const;
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
@@ -708,6 +710,8 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
   const [limited, setLimited] = useState(initial.order_hours.length === 7);
   const [days, setDays] = useState(() => toDraft(initial.order_hours));
   const [radius, setRadius] = useState(initial.delivery_radius_miles ?? "");
+  const [payOnline, setPayOnline] = useState(initial.pay_online);
+  const [payOnDelivery, setPayOnDelivery] = useState(initial.pay_on_delivery);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<ApiError | null>(null);
   const save = useBranchMutation(updateOrderSettings, {
@@ -726,6 +730,8 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
     if (parsedFee === null) errors.delivery_fee = "Enter an amount, e.g. 3.50.";
     if (parsedMin === null) errors.minimum_order = "Enter an amount, e.g. 15.00.";
     if (parsedQty === null || parsedQty < 1) errors.max_quantity_per_item = "Enter 1 or more.";
+    if (!payOnline && !payOnDelivery)
+      errors.pay_on_delivery = "Keep at least one way to pay switched on.";
     const hoursError = limited ? draftError(days) : null;
     if (hoursError) errors.order_hours = hoursError;
     const radiusText = radius.trim();
@@ -746,6 +752,8 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
       payment_note: note.trim(),
       order_hours: limited ? fromDraft(days) : [],
       delivery_radius_miles: parsedRadius === null ? null : parsedRadius.toFixed(1),
+      pay_online: payOnline,
+      pay_on_delivery: payOnDelivery,
     });
   };
   const errors = mergeErrors(clientErrors, serverError);
@@ -812,6 +820,30 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
           setRadius(e.target.value);
         }}
       />
+      <fieldset className="border-line rounded-control space-y-3 border p-3">
+        <legend className="text-ink px-1 text-sm font-semibold">How guests pay</legend>
+        <SwitchField
+          label="Pay online by card (Stripe)"
+          description={
+            initial.stripe_ready
+              ? "Guests pay on Stripe's secure page; the order reaches you once paid. Rejected or cancelled orders are refunded automatically."
+              : "Needs the Stripe keys on the server first."
+          }
+          checked={payOnline}
+          disabled={!initial.stripe_ready && !payOnline}
+          onChange={setPayOnline}
+        />
+        <SwitchField
+          label="Pay on delivery (card or cash)"
+          checked={payOnDelivery}
+          onChange={setPayOnDelivery}
+        />
+        {(errors.pay_on_delivery ?? errors.pay_online) && (
+          <p role="alert" className="text-danger-700 text-sm">
+            {errors.pay_on_delivery ?? errors.pay_online}
+          </p>
+        )}
+      </fieldset>
       <InputField
         label="Payment note"
         maxLength={200}

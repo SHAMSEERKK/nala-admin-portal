@@ -10,7 +10,7 @@
         </td></tr>
         <tr><td style="padding:32px;">
           <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:normal;">{{ headline }}</h1>
-          <p style="margin:0;font-size:15px;line-height:1.6;">Order <strong>{{ order.reference }}</strong>{% if status == "rejected" or status == "cancelled" %}{% if order.cancellation_reason %}: {{ order.cancellation_reason }}{% endif %}. Nothing has been charged.{% else %}. Follow it with the tracking link in your confirmation email.{% endif %}</p>
+          <p style="margin:0;font-size:15px;line-height:1.6;">Order <strong>{{ order.reference }}</strong>{% if status == "rejected" or status == "cancelled" %}{% if order.cancellation_reason %}: {{ order.cancellation_reason }}{% endif %}. {% if order.payment_method == 'card_online' and order.payment_status != 'unpaid' %}Your card payment is refunded in full; it can take 5 to 10 days to reach your account.{% else %}Nothing has been charged.{% endif %}{% else %}. Follow it with the tracking link in your confirmation email.{% endif %}</p>
         </td></tr>
         <tr><td style="padding:20px 32px;background:#f8f6f0;font-size:12px;color:#6b7871;">
           Questions?{% if branch.phone %} Call {{ branch.name }} on {{ branch.phone }}.{% else %} Reply to this email.{% endif %}
