@@ -80,7 +80,8 @@ def create_checkout(order) -> str:
         session = _client().v1.checkout.sessions.create(
             {
                 "mode": "payment",
-                "payment_method_types": ["card"],  # cards, Apple Pay and Google Pay
+                # cards, Apple Pay and Google Pay (Stripe replaced payment_method_types with this)
+                "allowed_payment_method_types": ["card"],
                 "line_items": line_items,
                 "customer_email": order.customer_email,
                 "client_reference_id": str(order.public_id),

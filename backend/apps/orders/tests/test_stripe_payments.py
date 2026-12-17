@@ -134,6 +134,8 @@ def test_paying_online_opens_stripe_for_the_server_total(
     assert params["success_url"] == "https://nalabyjoshuatree.co.uk/order/confirmed?payment=success"
     assert params["cancel_url"] == "https://nalabyjoshuatree.co.uk/checkout?payment=cancelled"
     assert params["customer_email"] == "priya@example.com"
+    assert params["allowed_payment_method_types"] == ["card"]
+    assert "payment_method_types" not in params  # refused by Stripe since 2026-09-30
     assert options == {"idempotency_key": f"checkout-{params['client_reference_id']}"}
     # Not paid yet: staff don't see it and nobody is emailed.
     assert admin.get(f"{ADMIN}/orders/").json()["count"] == 0
