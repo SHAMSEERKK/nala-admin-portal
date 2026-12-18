@@ -1,5 +1,6 @@
 """Settings shared by every environment. Environment-specific modules import * from here."""
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -318,10 +319,21 @@ ORDER_TRACKING_DAYS = env_int("ORDER_TRACKING_DAYS", default=30)
 #: Emails on each status change (accepted, out for delivery ...): built in, off by default.
 ORDER_STATUS_EMAILS = env_bool("ORDER_STATUS_EMAILS", default=False)
 
-# Online card payments (Stripe Checkout). Both blank: online payment can't be switched on.
-STRIPE_SECRET_KEY = env_str("STRIPE_SECRET_KEY", default="")
-#: Signing secret of the webhook endpoint set up in Stripe (…/public/payments/stripe/webhook/).
-STRIPE_WEBHOOK_SECRET = env_str("STRIPE_WEBHOOK_SECRET", default="")
+# Online card payments (Stripe Checkout). Every branch has its own Stripe account, set by its
+# branch code: STRIPE_SECRET_KEY_RED and STRIPE_WEBHOOK_SECRET_RED, STRIPE_SECRET_KEY_GLO ...
+# (the webhook secret signs …/public/payments/stripe/webhook/, the same address for all).
+# There is deliberately no shared fallback: a branch without both keys can't take card
+# payments, so its money can never land in another branch's account.
+STRIPE_ACCOUNTS = {
+    name.removeprefix("STRIPE_SECRET_KEY_"): {
+        "secret_key": key,
+        "webhook_secret": os.environ.get(
+            "STRIPE_WEBHOOK_SECRET_" + name.removeprefix("STRIPE_SECRET_KEY_"), ""
+        ),
+    }
+    for name, key in os.environ.items()
+    if name.startswith("STRIPE_SECRET_KEY_")
+}
 #: How long the guest has to pay on Stripe's page (Stripe allows 30 minutes to 24 hours).
 STRIPE_CHECKOUT_MINUTES = env_int("STRIPE_CHECKOUT_MINUTES", default=30)
 

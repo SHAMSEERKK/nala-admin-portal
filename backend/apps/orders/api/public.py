@@ -106,7 +106,11 @@ class PublicMenuView(PublicView):
                 "payment_note": settings.payment_note,
                 # how the guest may pay: "card_online" (Stripe) and/or "pay_on_delivery"
                 "payment_options": [
-                    *(["card_online"] if settings.pay_online and payments.stripe_ready() else []),
+                    *(
+                        ["card_online"]
+                        if settings.pay_online and payments.stripe_ready(branch)
+                        else []
+                    ),
                     *(["pay_on_delivery"] if settings.pay_on_delivery else []),
                 ],
                 # whole-order deals on today; the best one is applied when the order is placed
@@ -194,19 +198,22 @@ class PublicOrderTrackView(PublicView):
 
 
 class StripeWebhookView(PublicView):
-    """Stripe's payment results (signed with STRIPE_WEBHOOK_SECRET; anything unsigned or
-    wrongly signed is refused). Set it up in Stripe for checkout.session.completed and
-    checkout.session.expired, at /api/v1/public/payments/stripe/webhook/."""
+    """Stripe's payment results (signed with the branch's own webhook secret; anything
+    unsigned or wrongly signed is refused). Set it up in each branch's Stripe account for
+    checkout.session.completed and checkout.session.expired, at /api/v1/public/payments/stripe/webhook/."""
 
     throttle_classes: list = []
 
     def post(self, request):
-        event = payments.verify_event(request.body, request.headers.get("Stripe-Signature"))
-        if event is None:
+        verified = payments.verify_event(request.body, request.headers.get("Stripe-Signature"))
+        if verified is None:
             return Response({"detail": "Invalid signature."}, status=status.HTTP_400_BAD_REQUEST)
+        event, branches = verified
         session = event["data"]["object"]
         order = (
-            Order.objects.filter(stripe_session_id=session.get("id")).first()
+            Order.objects.filter(
+                stripe_session_id=session.get("id"), branch__code__in=branches
+            ).first()
             if event["type"].startswith("checkout.session.")
             else None
         )

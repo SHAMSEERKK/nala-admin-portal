@@ -684,13 +684,14 @@ const SETTINGS_FIELDS = [
 ] as const;
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const { activeBranch } = useBranch();
   const settings = useBranchQuery(["orders", "settings"], fetchOrderSettings);
   return (
     <Overlay
       open
       onClose={onClose}
-      title="Delivery settings"
-      description="Online ordering rules for this branch."
+      title={`${activeBranch.name} delivery settings`}
+      description={`Hours, delivery and payment for ${activeBranch.name} only. Other branches keep their own.`}
       size="lg"
     >
       {settings.isPending ? (
@@ -832,8 +833,8 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
           label="Pay online by card (Stripe)"
           description={
             initial.stripe_ready
-              ? "Guests pay on Stripe's secure page; the order reaches you once paid. Rejected or cancelled orders are refunded automatically."
-              : "Needs the Stripe keys on the server first."
+              ? "Paid into this branch's own Stripe account; the order reaches you once paid. Rejected or cancelled orders are refunded automatically."
+              : "This branch's own Stripe account isn't connected yet."
           }
           checked={payOnline}
           disabled={!initial.stripe_ready && !payOnline}

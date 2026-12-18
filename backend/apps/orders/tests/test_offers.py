@@ -112,9 +112,9 @@ def test_offers_outside_their_dates_or_switched_off_do_nothing(api_client, admin
 def test_paying_online_charges_the_discounted_total(
     api_client, admin, red, curry, settings, monkeypatch
 ):
-    settings.STRIPE_SECRET_KEY, settings.STRIPE_WEBHOOK_SECRET = "sk_test_x", "whsec_x"
+    settings.STRIPE_ACCOUNTS = {"RED": {"secret_key": "sk_test_x", "webhook_secret": "whsec_x"}}
     fake = FakeStripe()
-    monkeypatch.setattr(payments, "_client", lambda: fake)
+    monkeypatch.setattr(payments, "_client", lambda branch: fake)
     admin.patch(f"{ADMIN}/orders/settings/", {"pay_online": True}, format="json")
 
     OrderOffer.objects.create(branch=red, name="Free delivery", kind="free_delivery")

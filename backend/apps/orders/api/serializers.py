@@ -203,7 +203,7 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(str(exc)) from exc
 
     def get_stripe_ready(self, obj) -> bool:
-        return stripe_ready()
+        return stripe_ready(obj.branch)
 
     def validate(self, attrs):
         online = attrs.get("pay_online", self.instance.pay_online if self.instance else False)
@@ -214,9 +214,9 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"pay_on_delivery": ["Keep at least one way to pay switched on."]}
             )
-        if attrs.get("pay_online") and not stripe_ready():
+        if attrs.get("pay_online") and not stripe_ready(self.instance.branch):
             raise serializers.ValidationError(
-                {"pay_online": ["Online payment needs the Stripe keys on the server first."]}
+                {"pay_online": ["This branch needs its own Stripe keys on the server first."]}
             )
         return attrs
 

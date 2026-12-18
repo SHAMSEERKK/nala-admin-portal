@@ -5,13 +5,16 @@ import hmac
 import json
 import time
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 import stripe
 from django.core import mail
 
 from apps.orders import payments
+from apps.orders.api.serializers import OrderSettingsSerializer
 from apps.orders.models import Order, OrderStatus, PaymentStatus
+from apps.orders.services import get_settings
 from apps.orders.tests.test_orders import ADMIN, PUBLIC, admin_id, order_payload, place, product
 
 WEBHOOK_SECRET = "whsec_test_secret"
@@ -46,11 +49,12 @@ class FakeStripe:
 
 @pytest.fixture
 def fake_stripe(settings, monkeypatch):
-    settings.STRIPE_SECRET_KEY = "sk_test_fake"
-    settings.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET
+    settings.STRIPE_ACCOUNTS = {
+        "RED": {"secret_key": "sk_test_red", "webhook_secret": WEBHOOK_SECRET}
+    }
     settings.CELERY_TASK_ALWAYS_EAGER = True
     fake = FakeStripe()
-    monkeypatch.setattr(payments, "_client", lambda: fake)
+    monkeypatch.setattr(payments, "_client", lambda branch: fake)
     return fake
 
 
@@ -252,3 +256,54 @@ def test_pay_on_delivery_still_works_alongside(
     assert response.status_code == 201 and body["status"] == "new"
     assert body["payment_method"] == "pay_on_delivery" and body["payment_url"] is None
     assert len(mail.outbox) == 2 and online.sessions == []
+
+
+def test_each_branch_uses_its_own_stripe_account(branches, settings):
+    settings.STRIPE_ACCOUNTS = {
+        "RED": {"secret_key": "sk_test_red", "webhook_secret": "whsec_red"},
+        "GLO": {"secret_key": "sk_test_glo", "webhook_secret": "whsec_glo"},
+    }
+    with mock.patch.object(payments.stripe, "StripeClient") as client:
+        payments._client(branches["RED"])
+        payments._client(branches["GLO"])
+    assert [c.args[0] for c in client.call_args_list] == ["sk_test_red", "sk_test_glo"]
+
+
+def test_one_branchs_keys_never_serve_another(branches, online):
+    # RED is set up; GLO must not borrow its account.
+    assert payments.stripe_ready(branches["RED"])
+    assert not payments.stripe_ready(branches["GLO"])
+    ser = OrderSettingsSerializer(
+        get_settings(branches["GLO"]), data={"pay_online": True}, partial=True
+    )
+    assert not ser.is_valid() and "pay_online" in ser.errors
+
+
+def test_another_branchs_webhook_cannot_mark_an_order_paid(
+    api_client, red, curry, online, settings, django_capture_on_commit_callbacks
+):
+    settings.STRIPE_ACCOUNTS = {
+        **settings.STRIPE_ACCOUNTS,
+        "GLO": {"secret_key": "sk_test_glo", "webhook_secret": "whsec_glo"},
+    }
+    body = pay_online(api_client, red, curry, django_capture_on_commit_callbacks)
+    event = session_event("completed", "cs_test_1", payment_status="paid", payment_intent="pi_1")
+    assert signed(api_client, event, secret="whsec_glo").status_code == 200  # ignored
+    order = Order.objects.get(reference=body["reference"])
+    assert order.payment_status == PaymentStatus.UNPAID
+    assert signed(api_client, event).status_code == 200  # its own account
+    order.refresh_from_db()
+    assert order.payment_status == PaymentStatus.PAID
+
+
+def test_hours_payment_and_offers_are_kept_per_branch(admin, red, branches, online):
+    hours = [{"opens": "17:00", "closes": "21:00"}] * 7
+    admin.patch(
+        f"{ADMIN}/orders/settings/",
+        {"order_hours": hours, "delivery_fee": "9.99", "pay_on_delivery": False},
+        format="json",
+    )
+    mine, other = get_settings(red), get_settings(branches["GLO"])
+    assert mine.order_hours == hours and mine.pay_online and not mine.pay_on_delivery
+    assert other.order_hours != hours and str(other.delivery_fee) != "9.99"
+    assert not other.pay_online and other.pay_on_delivery

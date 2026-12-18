@@ -23,6 +23,7 @@ import {
 } from "@/features/orders/api/ordersApi";
 import { useBranchMutation } from "@/hooks/useBranchMutation";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatMoney, parseMoney } from "@/utils/money";
 
@@ -47,6 +48,7 @@ function whenText(offer: Offer): string {
 
 /** Whole-order deals the website applies automatically at checkout. */
 export function OffersPage() {
+  const { activeBranch } = useBranch();
   const offers = useBranchQuery(["orders", "offers"], fetchOffers);
   const [editing, setEditing] = useState<Offer | "new" | null>(null);
   const [removing, setRemoving] = useState<Offer | null>(null);
@@ -69,8 +71,8 @@ export function OffersPage() {
     <div>
       <PageHeader
         eyebrow="Online orders"
-        title="Offers"
-        description="Deals on the whole order, applied automatically at checkout. If several apply, the guest gets the one that saves them the most."
+        title={`${activeBranch.name} offers`}
+        description={`Deals on the whole order for ${activeBranch.name} only, applied automatically at checkout. If several apply, the guest gets the one that saves them the most.`}
         actions={
           <Button
             onClick={() => {

@@ -10,8 +10,8 @@ total -> Stripe tells us the result by a signed webhook:
 
 The guest's return to the website proves nothing; only the signed webhook marks an order paid.
 Card details never reach this server. A paid order that staff reject or cancel is refunded in
-full (``refund``). Keys come from the server's environment (STRIPE_SECRET_KEY,
-STRIPE_WEBHOOK_SECRET); without them online payment can't be switched on.
+full (``refund``). Each branch has its own Stripe account (settings.STRIPE_ACCOUNTS, from the
+server's environment); a branch without its keys can't switch online payment on.
 """
 
 import logging
@@ -31,12 +31,14 @@ SUCCESS_PATH = "/order/confirmed?payment=success"
 CANCEL_PATH = "/checkout?payment=cancelled"
 
 
-def stripe_ready() -> bool:
-    return bool(settings.STRIPE_SECRET_KEY and settings.STRIPE_WEBHOOK_SECRET)
+def stripe_ready(branch) -> bool:
+    """Whether this branch's own Stripe account is set up."""
+    account = settings.STRIPE_ACCOUNTS.get(branch.code, {})
+    return bool(account.get("secret_key") and account.get("webhook_secret"))
 
 
-def _client() -> stripe.StripeClient:
-    return stripe.StripeClient(settings.STRIPE_SECRET_KEY)
+def _client(branch) -> stripe.StripeClient:
+    return stripe.StripeClient(settings.STRIPE_ACCOUNTS[branch.code]["secret_key"])
 
 
 def _pence(amount: Decimal) -> int:
@@ -99,7 +101,7 @@ def create_checkout(order) -> str:
     expires = timezone.now() + timedelta(minutes=max(30, settings.STRIPE_CHECKOUT_MINUTES))
     metadata = {"order": str(order.public_id), "reference": order.reference}
     try:
-        session = _client().v1.checkout.sessions.create(
+        session = _client(order.branch).v1.checkout.sessions.create(
             {
                 "mode": "payment",
                 # cards, Apple Pay and Google Pay (Stripe replaced payment_method_types with this)
@@ -143,21 +145,22 @@ def create_checkout(order) -> str:
     return session.url
 
 
-def verify_event(payload: bytes, signature: str | None) -> dict | None:
-    """The webhook's event as a plain dict, if Stripe signed it with our endpoint secret;
-    else None."""
-    if not settings.STRIPE_WEBHOOK_SECRET:
-        return None
-    try:
-        event = stripe.Webhook.construct_event(payload, signature, settings.STRIPE_WEBHOOK_SECRET)
-    except (ValueError, stripe.SignatureVerificationError):
-        return None
-    return event.to_dict()
+def verify_event(payload: bytes, signature: str | None) -> tuple[dict, set[str]] | None:
+    """The webhook's event as a plain dict, with the codes of the branches whose account signed
+    it; None if no branch's secret matches. Only those branches' orders may be changed by it."""
+    for secret in {a["webhook_secret"] for a in settings.STRIPE_ACCOUNTS.values()} - {""}:
+        try:
+            event = stripe.Webhook.construct_event(payload, signature, secret)
+        except (ValueError, stripe.SignatureVerificationError):
+            continue
+        codes = {c for c, a in settings.STRIPE_ACCOUNTS.items() if a["webhook_secret"] == secret}
+        return event.to_dict(), codes
+    return None
 
 
 def refund(order) -> str:
     """Refund an online payment in full. Returns the refund id; raises stripe.StripeError."""
-    result = _client().v1.refunds.create(
+    result = _client(order.branch).v1.refunds.create(
         {
             "payment_intent": order.stripe_payment_intent,
             "metadata": {"order": str(order.public_id), "reference": order.reference},

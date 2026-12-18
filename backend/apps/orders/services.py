@@ -138,7 +138,7 @@ def place_order(
     method = payment_method or (
         PaymentMethod.PAY_ON_DELIVERY if settings.pay_on_delivery else PaymentMethod.CARD_ONLINE
     )
-    online_ok = settings.pay_online and payments.stripe_ready()
+    online_ok = settings.pay_online and payments.stripe_ready(branch)
     if (method == PaymentMethod.CARD_ONLINE and not online_ok) or (
         method == PaymentMethod.PAY_ON_DELIVERY and not settings.pay_on_delivery
     ):
