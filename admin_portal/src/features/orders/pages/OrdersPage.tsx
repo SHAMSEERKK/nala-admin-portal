@@ -841,7 +841,7 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
           onChange={setPayOnline}
         />
         <SwitchField
-          label="Pay on delivery (card or cash)"
+          label="Pay on delivery (cash only)"
           checked={payOnDelivery}
           onChange={setPayOnDelivery}
         />

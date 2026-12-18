@@ -14,7 +14,7 @@ Delivery  {{ symbol }}{{ order.delivery_fee }}
 {% endif %}Total     {{ symbol }}{{ order.total }}
 
 Deliver to: {{ order.delivery_address }}
-Payment: {% if order.payment_status == 'paid' %}paid online by card, thank you.{% else %}pay by card or cash when your order arrives.{% endif %}
+Payment: {% if order.payment_status == 'paid' %}paid online by card, thank you.{% else %}pay by cash when your order arrives.{% endif %}
 
 Questions?{% if branch.phone %} Call {{ branch.name }} on {{ branch.phone }}.{% else %} Reply to this email.{% endif %}
 {% endautoescape %}

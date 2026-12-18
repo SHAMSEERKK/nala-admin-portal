@@ -86,9 +86,7 @@ class BranchOrderSettings(TimeStampedModel):
         validators=[MinValueValidator(ZERO)],
     )
     max_quantity_per_item = models.PositiveSmallIntegerField(default=20)
-    payment_note = models.CharField(
-        max_length=200, default="Pay by card or cash when your order arrives."
-    )
+    payment_note = models.CharField(max_length=200, default="Pay by cash when your order arrives.")
     #: When the website takes orders, Monday first: 7 entries, each ``null`` (no orders that
     #: day) or ``{"opens": "HH:MM", "closes": "HH:MM"}`` in the branch's timezone; a close at
     #: or before the opening time runs past midnight. Empty: no limit (orders at any time).
@@ -108,7 +106,7 @@ class BranchOrderSettings(TimeStampedModel):
     origin_latitude = models.FloatField(null=True, blank=True)
     origin_longitude = models.FloatField(null=True, blank=True)
     #: How guests may pay: online by card (Stripe; needs the server's Stripe keys) and/or
-    #: by card or cash on delivery. At least one is on.
+    #: by cash on delivery. At least one is on.
     pay_online = models.BooleanField(default=False)
     pay_on_delivery = models.BooleanField(default=True)
 
