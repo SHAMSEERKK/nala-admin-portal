@@ -200,7 +200,8 @@ class PublicOrderTrackView(PublicView):
 class StripeWebhookView(PublicView):
     """Stripe's payment results (signed with the branch's own webhook secret; anything
     unsigned or wrongly signed is refused). Set it up in each branch's Stripe account for
-    checkout.session.completed and checkout.session.expired, at /api/v1/public/payments/stripe/webhook/."""
+    checkout.session.completed and checkout.session.expired, at
+    /api/v1/public/payments/stripe/webhook/."""
 
     throttle_classes: list = []
 
