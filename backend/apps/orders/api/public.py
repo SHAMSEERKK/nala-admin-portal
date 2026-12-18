@@ -11,11 +11,13 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.core.exceptions import BusinessRuleViolation
 from apps.dining.api.public import PublicView, public_branch
 from apps.menu.models import MenuCategory
 from apps.orders import payments
 from apps.orders.api import serializers as s
 from apps.orders.availability import closed_message, ordering_status
+from apps.orders.delivery import check_delivery_area
 from apps.orders.models import Order, OrderStatus
 from apps.orders.offers import live_offers
 from apps.orders.services import (
@@ -126,6 +128,27 @@ class PublicMenuView(PublicView):
                 "categories": data,
             }
         )
+
+
+class PublicDeliveryCheckView(PublicView):
+    """POST {postcode}: whether the branch delivers there, for the checkout to say so early.
+
+    ``status``: "delivers", "refused" (too far or no such postcode; ``message`` says why) or
+    "unknown" (no radius set, or the lookup is down: the order would be accepted). Placing the
+    order checks again. The postcode travels in the body, so it isn't logged in a URL."""
+
+    throttle_scope = "public_delivery_check"
+
+    def post(self, request, branch):
+        branch = public_branch(branch)
+        postcode = request.data.get("postcode") if isinstance(request.data, dict) else None
+        if not isinstance(postcode, str) or not postcode.strip() or len(postcode) > 10:
+            raise ValidationError({"postcode": ["Enter a full UK postcode."]})
+        try:
+            measured = check_delivery_area(get_settings(branch), branch, postcode)
+        except BusinessRuleViolation as exc:
+            return Response({"status": "refused", "message": str(exc.detail)})
+        return Response({"status": "delivers" if measured else "unknown", "message": ""})
 
 
 class PublicOrderCreateView(PublicView):

@@ -98,11 +98,14 @@ def _refuse(message: str, code: str, **extra) -> BusinessRuleViolation:
     return BusinessRuleViolation(message, code=code, delivery_address=[message], **extra)
 
 
-def check_delivery_area(settings, branch, address: str) -> None:
-    """Raise if a delivery radius is set and the address is outside it (or has no postcode)."""
+def check_delivery_area(settings, branch, address: str) -> bool:
+    """Raise if a delivery radius is set and the address is outside it (or has no postcode).
+
+    Returns True if the address was measured and is inside; False if the order is allowed
+    without measuring (no radius, or the postcode lookup is down)."""
     radius = settings.delivery_radius_miles
     if radius is None:
-        return
+        return False
     postcode = find_postcode(address)
     if postcode is None:
         raise _refuse(
@@ -112,13 +115,13 @@ def check_delivery_area(settings, branch, address: str) -> None:
     if settings.origin_latitude is None or settings.origin_longitude is None:
         if not set_origin(settings, branch):
             logger.warning("Delivery radius not checked: no position for branch %s", branch.code)
-            return
+            return False
         settings.save(update_fields=["origin_postcode", "origin_latitude", "origin_longitude"])
     try:
         position = locate(postcode)
     except LookupUnavailable:
         logger.warning("Delivery radius not checked: postcode lookup unavailable (%s)", postcode)
-        return
+        return False
     if position is None:
         raise _refuse(
             f"We couldn't find the postcode {postcode}. Please check it.", "postcode_not_found"
@@ -132,3 +135,4 @@ def check_delivery_area(settings, branch, address: str) -> None:
             radius_miles=str(radius),
             distance_miles=f"{distance:.1f}",
         )
+    return True

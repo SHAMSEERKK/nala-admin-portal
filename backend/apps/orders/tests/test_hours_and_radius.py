@@ -137,6 +137,24 @@ def test_radius_needs_a_real_postcode(api_client, red, curry, three_miles):
     assert down.status_code == 201
 
 
+def test_checkout_can_ask_whether_a_postcode_is_delivered_to(
+    api_client, red, branches, three_miles
+):
+    def ask(postcode, branch=red):
+        url = f"{PUBLIC}/branches/{branch.public_id}/delivery-check/"
+        return api_client.post(url, {"postcode": postcode}, format="json")
+
+    assert ask("rh11aa").json() == {"status": "delivers", "message": ""}
+    far = ask("SW3 4RP").json()
+    assert far["status"] == "refused" and "within 3 miles" in far["message"]
+    unknown = ask("ZZ1 1ZZ").json()
+    assert unknown["status"] == "refused" and "couldn't find" in unknown["message"]
+    assert ask("XX9 9XX").json()["status"] == "unknown"  # lookup down: never promise
+    assert ask("SW3 4RP", branches["GLO"]).json()["status"] == "unknown"  # no radius there
+    for bad in ("", "x" * 11, 5, None):
+        assert ask(bad).status_code == 400
+
+
 def test_radius_needs_the_restaurant_postcode(admin, red, postcodes):
     red.postal_code = "ZZ1 1ZZ"
     red.save()

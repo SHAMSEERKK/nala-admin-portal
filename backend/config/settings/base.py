@@ -195,6 +195,7 @@ REST_FRAMEWORK = {
         "public_event_booking": env_str("PUBLIC_EVENT_BOOKING_THROTTLE_RATE", default="10/min"),
         # Public (customer website) online ordering.
         "public_order": env_str("PUBLIC_ORDER_THROTTLE_RATE", default="10/min"),
+        "public_delivery_check": env_str("PUBLIC_DELIVERY_CHECK_THROTTLE_RATE", default="30/min"),
         "public_tracking": env_str("PUBLIC_TRACKING_THROTTLE_RATE", default="30/min"),
     },
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
