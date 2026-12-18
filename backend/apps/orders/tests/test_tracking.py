@@ -146,8 +146,21 @@ def test_status_emails_when_switched_on(
     response = placed()
     url = f"{ADMIN}/orders/{admin_id(response)}/status/"
     with django_capture_on_commit_callbacks(execute=True):
-        admin.post(url, {"status": "accepted"}, format="json")
-    assert len(mail.outbox) == 2 and "accepted" in mail.outbox[1].subject
+        for step in ("accepted", "preparing", "ready", "out_for_delivery", "completed"):
+            admin.post(url, {"status": step}, format="json")
+    # Only the confirmation and "on its way": the other steps show on the tracking page.
+    assert len(mail.outbox) == 2 and "on its way" in mail.outbox[1].subject
+
+
+def test_no_email_for_rejected_orders(
+    api_client, admin, placed, settings, django_capture_on_commit_callbacks
+):
+    settings.ORDER_STATUS_EMAILS = True
+    response = placed()
+    url = f"{ADMIN}/orders/{admin_id(response)}/status/"
+    with django_capture_on_commit_callbacks(execute=True):
+        admin.post(url, {"status": "rejected", "reason": "Kitchen closed"}, format="json")
+    assert len(mail.outbox) == 1  # the confirmation only
 
 
 def test_email_failure_keeps_the_order_and_never_duplicates_it(api_client, placed):

@@ -32,6 +32,10 @@ class OrderStatus(models.TextChoices):
     COMPLETED = "completed", "Completed"
     REJECTED = "rejected", "Rejected"
     CANCELLED = "cancelled", "Cancelled"
+    #: Paying online: placed, but the guest hasn't finished paying at Stripe yet.
+    AWAITING_PAYMENT = "awaiting_payment", "Awaiting payment"
+    #: Paying online: the guest left Stripe's payment page without paying (it expired).
+    PAYMENT_ABANDONED = "payment_abandoned", "Payment not completed"
 
 
 #: Still being handled (shown as "active" to staff).
@@ -45,6 +49,8 @@ ACTIVE_STATUSES = frozenset(
     }
 )
 CLOSED_STATUSES = frozenset({OrderStatus.COMPLETED, OrderStatus.REJECTED, OrderStatus.CANCELLED})
+#: Online-payment orders that were never paid: kept for the record, never shown to staff.
+UNPAID_ONLINE_STATUSES = frozenset({OrderStatus.AWAITING_PAYMENT, OrderStatus.PAYMENT_ABANDONED})
 
 
 class Fulfilment(models.TextChoices):
@@ -53,6 +59,7 @@ class Fulfilment(models.TextChoices):
 
 class PaymentMethod(models.TextChoices):
     PAY_ON_DELIVERY = "pay_on_delivery", "Pay on delivery"
+    CARD_ONLINE = "card_online", "Paid online (card)"
 
 
 class PaymentStatus(models.TextChoices):
@@ -79,9 +86,29 @@ class BranchOrderSettings(TimeStampedModel):
         validators=[MinValueValidator(ZERO)],
     )
     max_quantity_per_item = models.PositiveSmallIntegerField(default=20)
-    payment_note = models.CharField(
-        max_length=200, default="Pay by card or cash when your order arrives."
+    payment_note = models.CharField(max_length=200, default="Pay by cash when your order arrives.")
+    #: When the website takes orders, Monday first: 7 entries, each ``null`` (no orders that
+    #: day) or ``{"opens": "HH:MM", "closes": "HH:MM"}`` in the branch's timezone; a close at
+    #: or before the opening time runs past midnight. Empty: no limit (orders at any time).
+    order_hours = models.JSONField(default=list, blank=True)
+    #: Deliveries only within this distance of the restaurant (straight line, by postcode).
+    #: Null: no limit.
+    delivery_radius_miles = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.5"))],
     )
+    #: Where the radius is measured from: the branch postcode's position, looked up when the
+    #: radius is saved (or the first time it's needed).
+    origin_postcode = models.CharField(max_length=10, blank=True)
+    origin_latitude = models.FloatField(null=True, blank=True)
+    origin_longitude = models.FloatField(null=True, blank=True)
+    #: How guests may pay: online by card (Stripe; needs the server's Stripe keys) and/or
+    #: by cash on delivery. At least one is on.
+    pay_online = models.BooleanField(default=False)
+    pay_on_delivery = models.BooleanField(default=True)
 
     class Meta:
         verbose_name_plural = "branch order settings"
@@ -116,14 +143,24 @@ class Order(PublicIdModel, TimeStampedModel):
     currency = models.CharField(max_length=3, default="GBP")
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: Taken off by a whole-order offer (OrderOffer); total = subtotal + delivery_fee - discount.
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: The offer's name as the guest saw it when ordering (kept if the offer is later changed).
+    offer_name = models.CharField(max_length=80, blank=True)
     total = models.DecimalField(max_digits=10, decimal_places=2)
-    # Payment: not taken online yet. A future gateway sets these (and may add a Payment table).
+    # Payment: on delivery, or online by card through Stripe Checkout (apps.orders.payments).
     payment_method = models.CharField(
         max_length=30, choices=PaymentMethod.choices, default=PaymentMethod.PAY_ON_DELIVERY
     )
     payment_status = models.CharField(
         max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID
     )
+    #: Stripe Checkout: the payment page this order was sent to, and the payment once made.
+    stripe_session_id = models.CharField(max_length=255, blank=True, db_index=True)
+    stripe_checkout_url = models.URLField(max_length=1000, blank=True)
+    stripe_payment_intent = models.CharField(max_length=255, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
 
     # NULL (not "") when absent: the unique constraint below applies to real keys only.
     idempotency_key = models.CharField(max_length=100, null=True, blank=True)  # noqa: DJ001
@@ -250,3 +287,33 @@ class OrderNotification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.order} {self.kind} -> {self.recipient} ({self.status})"
+
+
+class OfferKind(models.TextChoices):
+    PERCENT_OFF = "percent_off", "% off the order"
+    AMOUNT_OFF = "amount_off", "Amount off the order"
+    FREE_DELIVERY = "free_delivery", "Free delivery"
+
+
+class OrderOffer(PublicIdModel, TimeStampedModel):
+    """A whole-order deal applied automatically at checkout, e.g. "10% off orders over £40" or
+    "Free delivery over £30". When several apply, the guest gets the one that saves the most.
+    The minimum is on the food (subtotal), before delivery."""
+
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="order_offers")
+    #: shown to guests, e.g. "10% off orders over £40"
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=20, choices=OfferKind.choices)
+    #: percent (1 to 100) or amount in the branch currency; unused for free delivery
+    value = models.DecimalField(max_digits=8, decimal_places=2, default=ZERO)
+    min_subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=ZERO)
+    #: optional dates (inclusive, branch's own calendar); empty means no limit
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["min_subtotal", "name"]
+
+    def __str__(self) -> str:
+        return self.name

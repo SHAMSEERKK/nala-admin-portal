@@ -1,5 +1,15 @@
-import { ImageOff, Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
-import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import {
+  ImageOff,
+  ImagePlus,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -30,8 +40,11 @@ import {
 } from "@/features/menu/api/menuApi";
 import { useBranchMutation } from "@/hooks/useBranchMutation";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
+import { cn } from "@/utils/cn";
+import { prepareImage, UnreadableImageError } from "@/utils/image";
 import { formatMoney, parseMoney } from "@/utils/money";
 
 type Dialog = { mode: "create" } | { mode: "edit"; item: MenuItem };
@@ -52,6 +65,7 @@ function priceLabel(item: MenuItem, currency: string): string {
 export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?: boolean }) {
   const { activeBranch } = useBranch();
   const currency = activeBranch.currency;
+  const { can } = useAccess();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [available, setAvailable] = useState(availabilityFocus ? "false" : "");
@@ -79,6 +93,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
   const rows = items.data ?? [];
   const add = (
     <Button
+      allow="menu.manage_menu"
       icon={<Plus className="size-4" aria-hidden="true" />}
       disabled={!categories.data?.length}
       onClick={() => {
@@ -229,7 +244,10 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                         role="switch"
                         aria-checked={item.is_available}
                         aria-label={`${item.name} available`}
-                        disabled={toggle.isPending && toggle.variables.id === item.id}
+                        disabled={
+                          !can("menu.update_availability") ||
+                          (toggle.isPending && toggle.variables.id === item.id)
+                        }
                         onClick={() => {
                           toggle.mutate(item);
                         }}
@@ -248,6 +266,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                     <td className="px-5 py-2">
                       <div className="flex justify-end gap-1">
                         <IconButton
+                          allow="menu.manage_menu"
                           label={`Edit ${item.name}`}
                           onClick={() => {
                             setDialog({ mode: "edit", item });
@@ -256,6 +275,7 @@ export function ProductsPage({ availabilityFocus = false }: { availabilityFocus?
                           <Pencil className="size-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton
+                          allow="menu.delete_menu"
                           label={`Delete ${item.name}`}
                           tone="danger"
                           onClick={() => {
@@ -349,6 +369,35 @@ function ProductFormDialog({
   );
   const [file, setFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  // large phone photos are shrunk here, so any size can be chosen
+  const choosePhoto = (chosen: File | null) => {
+    setClientErrors((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== "image")));
+    if (!chosen) return;
+    if (!chosen.type.startsWith("image/") && chosen.type !== "") {
+      setClientErrors((c) => ({ ...c, image: "That file isn't a photo. Choose a JPG or PNG." }));
+      return;
+    }
+    setPreparing(true);
+    prepareImage(chosen)
+      .then((ready) => {
+        if (ready.size > 5 * 1024 * 1024) throw new UnreadableImageError("too big");
+        setFile(ready);
+        setRemoveImage(false);
+      })
+      .catch(() => {
+        setClientErrors((c) => ({
+          ...c,
+          image: "We couldn't read this photo. Save it as a JPG or PNG and try again.",
+        }));
+      })
+      .finally(() => {
+        setPreparing(false);
+      });
+  };
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<ApiError | null>(null);
 
@@ -379,7 +428,7 @@ function ProductFormDialog({
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (save.isPending) return;
+    if (save.isPending || preparing) return;
     const errors: Record<string, string> = {};
     if (!categoryId) errors.category = "Choose a category.";
     if (!name.trim()) errors.name = "Enter a product name.";
@@ -592,49 +641,98 @@ function ProductFormDialog({
           </Button>
         </fieldset>
 
-        <div className="flex flex-wrap items-center gap-4">
-          {preview ? (
-            <img src={preview} alt="" className="size-20 rounded-xl object-cover" />
-          ) : (
-            <span className="bg-canvas text-muted grid size-20 place-items-center rounded-xl">
-              <ImageOff className="size-5" aria-hidden="true" />
-            </span>
-          )}
-          <div className="space-y-2">
-            <label className="text-ink block text-[0.78rem] font-semibold" htmlFor="product-image">
-              Photo
+        <div>
+          <p className="text-ink text-[0.78rem] font-semibold" id="product-photo-label">
+            Photo
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-4">
+            {/* the tile opens the file picker, and takes a photo dropped on it */}
+            <label
+              htmlFor="product-image"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => {
+                setDragging(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                choosePhoto(e.dataTransfer.files[0] ?? null);
+              }}
+              className={cn(
+                "group relative grid size-28 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border-2 border-dashed transition-colors",
+                dragging
+                  ? "border-brand-700 bg-brand-50"
+                  : preview
+                    ? "border-transparent"
+                    : "border-line-strong bg-canvas hover:border-brand-700 hover:bg-brand-50",
+              )}
+            >
+              {preview ? (
+                <>
+                  <img src={preview} alt="" className="size-full object-cover" />
+                  <span className="absolute inset-0 grid place-items-center bg-black/45 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    Change
+                  </span>
+                </>
+              ) : (
+                <span className="text-muted flex flex-col items-center gap-1 px-2 text-center text-xs">
+                  <ImagePlus className="size-6" aria-hidden="true" />
+                  {preparing ? "Preparing…" : "Add photo"}
+                </span>
+              )}
             </label>
             <input
+              ref={photoInput}
               id="product-image"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="text-ink-soft block text-xs"
+              accept="image/*"
+              aria-labelledby="product-photo-label"
+              className="sr-only"
               onChange={(e) => {
-                const chosen = e.target.files?.[0] ?? null;
-                if (chosen && chosen.size > 5 * 1024 * 1024) {
-                  setClientErrors((c) => ({ ...c, image: "Images must be 5 MB or smaller." }));
-                  return;
-                }
-                setClientErrors((c) =>
-                  Object.fromEntries(Object.entries(c).filter(([k]) => k !== "image")),
-                );
-                setFile(chosen);
-                setRemoveImage(false);
+                choosePhoto(e.target.files?.[0] ?? null);
+                e.target.value = "";
               }}
             />
-            <p className="text-muted text-xs">JPG, PNG or WebP, up to 5 MB.</p>
-            {errors.image && <p className="text-danger-700 text-xs font-medium">{errors.image}</p>}
-            {(file ?? item?.image_url) && !removeImage && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFile(null);
-                  setRemoveImage(true);
-                }}
-              >
-                Remove photo
-              </Button>
-            )}
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  icon={<Upload className="size-4" aria-hidden="true" />}
+                  loading={preparing}
+                  onClick={() => photoInput.current?.click()}
+                >
+                  {preview ? "Change photo" : "Upload photo"}
+                </Button>
+                {preview && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setFile(null);
+                      setRemoveImage(true);
+                    }}
+                  >
+                    Remove photo
+                  </Button>
+                )}
+              </div>
+              <p className="text-muted text-xs" aria-live="polite">
+                {preparing
+                  ? "Preparing your photo…"
+                  : file
+                    ? `New photo ready: ${file.name}. It's saved when you save the product.`
+                    : removeImage
+                      ? "The photo will be removed when you save."
+                      : preview
+                        ? "This is the photo guests see."
+                        : "No photo yet. Click Upload photo, or drag a photo onto the box. Any size works."}
+              </p>
+              {errors.image && (
+                <p className="text-danger-700 text-xs font-medium">{errors.image}</p>
+              )}
+            </div>
           </div>
         </div>
 

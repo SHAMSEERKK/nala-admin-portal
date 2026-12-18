@@ -28,11 +28,14 @@ import {
 } from "@/features/orders/api/ordersApi";
 import { useBranchMutation } from "@/hooks/useBranchMutation";
 import { useBranchQuery } from "@/hooks/useBranchQuery";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatDateTime, formatTime } from "@/utils/datetime";
 import { formatMoney, parseMoney } from "@/utils/money";
-import { ORDER_STATUS } from "@/features/orders/status";
+import { ORDER_STATUS, paymentBadge } from "@/features/orders/status";
+import { OrderHoursField } from "@/features/orders/components/OrderHoursField";
+import { draftError, fromDraft, toDraft } from "@/features/orders/order-hours";
 
 /** The button that moves an order to each next step. */
 const NEXT_ACTION: Partial<Record<OrderStatus, string>> = {
@@ -83,6 +86,8 @@ function OrderStatusBadge({ status }: { status: OrderStatus }) {
 
 /** Online (delivery) orders of the active branch. `initialTab` for the Cancelled menu entry. */
 export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
+  const { can } = useAccess();
+  const showAmounts = can("orders.view_order_amounts");
   const { activeBranch } = useBranch();
   const tz = activeBranch.timezone;
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -110,6 +115,7 @@ export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
         description={`Delivery orders placed on ${activeBranch.name}'s website. New orders appear automatically.`}
         actions={
           <Button
+            allow="orders.manage_order_settings"
             variant="secondary"
             icon={<Settings2 className="size-4" aria-hidden="true" />}
             onClick={() => {
@@ -164,7 +170,11 @@ export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
           />
           <InputField
             label="Search"
-            placeholder="Order number, name, phone or email"
+            placeholder={
+              can("orders.view_order_customers")
+                ? "Order number, name, phone or email"
+                : "Order number or name"
+            }
             value={search}
             className="pl-9"
             onChange={(e) => {
@@ -225,9 +235,11 @@ export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
                     <th scope="col" className="px-3 py-3 text-right font-semibold">
                       Items
                     </th>
-                    <th scope="col" className="px-3 py-3 text-right font-semibold">
-                      Total
-                    </th>
+                    {showAmounts && (
+                      <th scope="col" className="px-3 py-3 text-right font-semibold">
+                        Total
+                      </th>
+                    )}
                     <th scope="col" className="px-3 py-3 font-semibold">
                       Status
                     </th>
@@ -254,9 +266,11 @@ export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
                       <td className="text-ink-soft px-3 py-3 text-right tabular-nums">
                         {o.item_count}
                       </td>
-                      <td className="text-ink px-3 py-3 text-right font-semibold tabular-nums">
-                        {formatMoney(o.total, o.currency)}
-                      </td>
+                      {showAmounts && (
+                        <td className="text-ink px-3 py-3 text-right font-semibold tabular-nums">
+                          {formatMoney(o.total, o.currency)}
+                        </td>
+                      )}
                       <td className="px-3 py-3">
                         <OrderStatusBadge status={o.status} />
                       </td>
@@ -305,6 +319,8 @@ export function OrdersPage({ initialTab = "active" }: { initialTab?: Tab }) {
 }
 
 function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
+  const { can } = useAccess();
+  const showAmounts = can("orders.view_order_amounts");
   const { activeBranch } = useBranch();
   const tz = activeBranch.timezone;
   const order = useBranchQuery(["orders", "detail", id], () => fetchOrder(id), {
@@ -344,7 +360,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <OrderStatusBadge status={o.status} />
             <Badge>Delivery</Badge>
-            <Badge tone="warning">Pay on delivery · {o.payment_status}</Badge>
+            <Badge tone={paymentBadge(o).tone}>{paymentBadge(o).label}</Badge>
           </div>
 
           {endError && !ending && <FormAlert error={endError} />}
@@ -399,22 +415,24 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <section aria-label="Customer" className="border-line space-y-1 rounded-xl border p-4">
             <p className="text-ink font-semibold">{o.customer_name}</p>
             <p className="text-ink-soft text-sm whitespace-pre-line">{o.delivery_address}</p>
-            <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
-              <a
-                className="text-brand-700 inline-flex items-center gap-1.5"
-                href={`tel:${o.customer_phone.replace(/\s/g, "")}`}
-              >
-                <Phone className="size-3.5" aria-hidden="true" />
-                {o.customer_phone}
-              </a>
-              <a
-                className="text-brand-700 inline-flex items-center gap-1.5"
-                href={`mailto:${o.customer_email}`}
-              >
-                <Mail className="size-3.5" aria-hidden="true" />
-                {o.customer_email}
-              </a>
-            </p>
+            {can("orders.view_order_customers") && (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+                <a
+                  className="text-brand-700 inline-flex items-center gap-1.5"
+                  href={`tel:${o.customer_phone.replace(/\s/g, "")}`}
+                >
+                  <Phone className="size-3.5" aria-hidden="true" />
+                  {o.customer_phone}
+                </a>
+                <a
+                  className="text-brand-700 inline-flex items-center gap-1.5"
+                  href={`mailto:${o.customer_email}`}
+                >
+                  <Mail className="size-3.5" aria-hidden="true" />
+                  {o.customer_email}
+                </a>
+              </p>
+            )}
             {o.customer_notes && (
               <p className="text-ink-soft pt-2 text-sm">
                 <strong className="text-ink">Note from guest:</strong> {o.customer_notes}
@@ -435,33 +453,43 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                       {line.variant_name && (
                         <span className="text-muted"> ({line.variant_name})</span>
                       )}
-                      {line.quantity > 1 && (
+                      {showAmounts && line.quantity > 1 && (
                         <span className="text-muted block text-xs">
                           {formatMoney(line.unit_price, o.currency)} each
                         </span>
                       )}
                     </td>
-                    <td className="text-ink py-2 text-right align-top tabular-nums">
-                      {formatMoney(line.line_total, o.currency)}
-                    </td>
+                    {showAmounts && (
+                      <td className="text-ink py-2 text-right align-top tabular-nums">
+                        {formatMoney(line.line_total, o.currency)}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <dl className="border-line mt-2 space-y-1 border-t pt-3 text-sm">
-              <div className="text-ink-soft flex justify-between">
-                <dt>Subtotal</dt>
-                <dd className="tabular-nums">{formatMoney(o.subtotal, o.currency)}</dd>
-              </div>
-              <div className="text-ink-soft flex justify-between">
-                <dt>Delivery</dt>
-                <dd className="tabular-nums">{formatMoney(o.delivery_fee, o.currency)}</dd>
-              </div>
-              <div className="text-ink flex justify-between text-base font-bold">
-                <dt>Total</dt>
-                <dd className="tabular-nums">{formatMoney(o.total, o.currency)}</dd>
-              </div>
-            </dl>
+            {showAmounts && (
+              <dl className="border-line mt-2 space-y-1 border-t pt-3 text-sm">
+                <div className="text-ink-soft flex justify-between">
+                  <dt>Subtotal</dt>
+                  <dd className="tabular-nums">{formatMoney(o.subtotal, o.currency)}</dd>
+                </div>
+                <div className="text-ink-soft flex justify-between">
+                  <dt>Delivery</dt>
+                  <dd className="tabular-nums">{formatMoney(o.delivery_fee, o.currency)}</dd>
+                </div>
+                {o.discount !== null && Number(o.discount) > 0 && (
+                  <div className="text-success-700 flex justify-between">
+                    <dt>{o.offer_name || "Offer"}</dt>
+                    <dd className="tabular-nums">-{formatMoney(o.discount, o.currency)}</dd>
+                  </div>
+                )}
+                <div className="text-ink flex justify-between text-base font-bold">
+                  <dt>Total</dt>
+                  <dd className="tabular-nums">{formatMoney(o.total, o.currency)}</dd>
+                </div>
+              </dl>
+            )}
           </section>
 
           <GuestMessages order={o} />
@@ -500,7 +528,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="space-y-3">
             <p>
               The guest sees the order as {ending === "rejected" ? "rejected" : "cancelled"} with
-              your reason. Contact them on {o?.customer_phone ?? "their number"} if needed.
+              your reason.{o?.customer_phone && ` Contact them on ${o.customer_phone} if needed.`}
             </p>
             <FormAlert error={endError} />
           </div>
@@ -549,8 +577,8 @@ function GuestMessages({ order }: { order: OrderDetail }) {
                 {n.status === "failed" ? "Failed" : n.status === "sent" ? "Sent" : "Sending"}
               </Badge>
               <span className="text-ink-soft">
-                {n.kind === "confirmation" ? "Order confirmation" : `Status: ${n.order_status}`} to{" "}
-                {n.recipient}
+                {n.kind === "confirmation" ? "Order confirmation" : `Status: ${n.order_status}`}
+                {n.recipient && ` to ${n.recipient}`}
               </span>
               <span className="text-muted text-xs">
                 {formatDateTime(n.sent_at ?? n.created_at, tz)}
@@ -579,6 +607,7 @@ function GuestMessages({ order }: { order: OrderDetail }) {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
+          allow="orders.edit_orders"
           variant="secondary"
           loading={resend.isPending}
           onClick={() => {
@@ -589,6 +618,7 @@ function GuestMessages({ order }: { order: OrderDetail }) {
         </Button>
         {state === "active" && (
           <Button
+            allow="orders.edit_orders"
             variant="ghost"
             className="text-danger-700"
             loading={revoke.isPending}
@@ -609,6 +639,7 @@ function GuestMessages({ order }: { order: OrderDetail }) {
 }
 
 function StaffNotes({ order }: { order: OrderDetail }) {
+  const { can } = useAccess();
   const [notes, setNotes] = useState(order.internal_notes);
   const save = useBranchMutation((value: string) => saveOrderNotes(order.id, value), {
     success: "Notes saved",
@@ -619,6 +650,7 @@ function StaffNotes({ order }: { order: OrderDetail }) {
         label="Staff notes"
         hint="Only staff see these."
         maxLength={2000}
+        disabled={!can("orders.edit_orders")}
         value={notes}
         onChange={(e) => {
           setNotes(e.target.value);
@@ -645,16 +677,22 @@ const SETTINGS_FIELDS = [
   "minimum_order",
   "max_quantity_per_item",
   "payment_note",
+  "order_hours",
+  "delivery_radius_miles",
+  "pay_online",
+  "pay_on_delivery",
 ] as const;
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const { activeBranch } = useBranch();
   const settings = useBranchQuery(["orders", "settings"], fetchOrderSettings);
   return (
     <Overlay
       open
       onClose={onClose}
-      title="Delivery settings"
-      description="Online ordering rules for this branch."
+      title={`${activeBranch.name} delivery settings`}
+      description={`Hours, delivery and payment for ${activeBranch.name} only. Other branches keep their own.`}
+      size="lg"
     >
       {settings.isPending ? (
         <ListSkeleton label="Loading settings" />
@@ -676,6 +714,11 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
   const [minimum, setMinimum] = useState(initial.minimum_order);
   const [maxQty, setMaxQty] = useState(String(initial.max_quantity_per_item));
   const [note, setNote] = useState(initial.payment_note);
+  const [limited, setLimited] = useState(initial.order_hours.length === 7);
+  const [days, setDays] = useState(() => toDraft(initial.order_hours));
+  const [radius, setRadius] = useState(initial.delivery_radius_miles ?? "");
+  const [payOnline, setPayOnline] = useState(initial.pay_online);
+  const [payOnDelivery, setPayOnDelivery] = useState(initial.pay_on_delivery);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<ApiError | null>(null);
   const save = useBranchMutation(updateOrderSettings, {
@@ -694,6 +737,17 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
     if (parsedFee === null) errors.delivery_fee = "Enter an amount, e.g. 3.50.";
     if (parsedMin === null) errors.minimum_order = "Enter an amount, e.g. 15.00.";
     if (parsedQty === null || parsedQty < 1) errors.max_quantity_per_item = "Enter 1 or more.";
+    if (!payOnline && !payOnDelivery)
+      errors.pay_on_delivery = "Keep at least one way to pay switched on.";
+    const hoursError = limited ? draftError(days) : null;
+    if (hoursError) errors.order_hours = hoursError;
+    const radiusText = radius.trim();
+    const parsedRadius = radiusText === "" ? null : Number(radiusText);
+    if (
+      parsedRadius !== null &&
+      (!Number.isFinite(parsedRadius) || parsedRadius < 0.5 || parsedRadius > 100)
+    )
+      errors.delivery_radius_miles = "Enter miles between 0.5 and 100, or leave it empty.";
     setClientErrors(errors);
     setServerError(null);
     if (Object.keys(errors).length > 0 || !parsedFee || !parsedMin || !parsedQty) return;
@@ -703,6 +757,10 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
       minimum_order: parsedMin,
       max_quantity_per_item: parsedQty,
       payment_note: note.trim(),
+      order_hours: limited ? fromDraft(days) : [],
+      delivery_radius_miles: parsedRadius === null ? null : parsedRadius.toFixed(1),
+      pay_online: payOnline,
+      pay_on_delivery: payOnDelivery,
     });
   };
   const errors = mergeErrors(clientErrors, serverError);
@@ -747,6 +805,52 @@ function SettingsForm({ initial, onClose }: { initial: OrderSettings; onClose: (
           }}
         />
       </div>
+      <OrderHoursField
+        limited={limited}
+        onLimitedChange={setLimited}
+        days={days}
+        onChange={setDays}
+        error={errors.order_hours}
+      />
+      <InputField
+        label="Delivery radius (miles)"
+        inputMode="decimal"
+        value={radius}
+        placeholder="No limit"
+        error={errors.delivery_radius_miles}
+        hint={
+          initial.origin_postcode
+            ? `Measured in a straight line from ${initial.origin_postcode}. Leave empty to deliver anywhere.`
+            : "Measured in a straight line from the branch postcode (Settings → General). Leave empty to deliver anywhere."
+        }
+        onChange={(e) => {
+          setRadius(e.target.value);
+        }}
+      />
+      <fieldset className="border-line rounded-control space-y-3 border p-3">
+        <legend className="text-ink px-1 text-sm font-semibold">How guests pay</legend>
+        <SwitchField
+          label="Pay online by card (Stripe)"
+          description={
+            initial.stripe_ready
+              ? "Paid into this branch's own Stripe account; the order reaches you once paid. Rejected or cancelled orders are refunded automatically."
+              : "This branch's own Stripe account isn't connected yet."
+          }
+          checked={payOnline}
+          disabled={!initial.stripe_ready && !payOnline}
+          onChange={setPayOnline}
+        />
+        <SwitchField
+          label="Pay on delivery (cash only)"
+          checked={payOnDelivery}
+          onChange={setPayOnDelivery}
+        />
+        {(errors.pay_on_delivery ?? errors.pay_online) && (
+          <p role="alert" className="text-danger-700 text-sm">
+            {errors.pay_on_delivery ?? errors.pay_online}
+          </p>
+        )}
+      </fieldset>
       <InputField
         label="Payment note"
         maxLength={200}

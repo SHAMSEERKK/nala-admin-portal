@@ -52,11 +52,17 @@ def resolve_branch(request) -> Branch:
 class BranchScopedMixin:
     """For APIView / ViewSet subclasses whose data belongs to one branch."""
 
+    def load_branch(self, request) -> Branch:
+        """The request's branch, resolved once. Called by HasActionPermission (after it has
+        refused anonymous and non-staff callers), which checks permissions at this branch."""
+        branch = getattr(request, "branch", None)
+        if branch is None:
+            branch = request.branch = resolve_branch(request)
+        return branch
+
     def initial(self, request, *args, **kwargs):
-        # Authentication, permissions and throttling run first (super), so anonymous or
-        # non-admin callers are refused before any branch lookup.
         super().initial(request, *args, **kwargs)
-        request.branch = resolve_branch(request)
+        self.load_branch(request)
 
     def scope_queryset(self, queryset):
         return queryset.filter(branch=self.request.branch)

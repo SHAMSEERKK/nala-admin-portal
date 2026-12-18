@@ -65,6 +65,18 @@ export function onSessionExpired(listener: Listener): () => void {
   };
 }
 
+// --- Refused requests ------------------------------------------------------------------
+
+const forbiddenListeners = new Set<Listener>();
+
+/** Subscribe to "the server refused a request" (403): the person's access may have changed. */
+export function onForbidden(listener: Listener): () => void {
+  forbiddenListeners.add(listener);
+  return () => {
+    forbiddenListeners.delete(listener);
+  };
+}
+
 // --- Token refresh (single flight) ------------------------------------------------------
 
 let refreshRequest: Promise<string> | null = null;
@@ -121,6 +133,12 @@ apiClient.interceptors.response.use(
       return apiClient(config);
     }
 
+    if (error.response?.status === 403) {
+      forbiddenListeners.forEach((listener) => {
+        listener();
+      });
+    }
+
     if (error.response?.status !== 401 || config.skipAuthRefresh || config._authRetried) {
       throw error;
     }
@@ -146,6 +164,7 @@ export function __resetApiClientState(): void {
   csrfRequest = null;
   refreshRequest = null;
   sessionExpiredListeners.clear();
+  forbiddenListeners.clear();
   accessTokenStore.clear();
   activeBranchStore.clear();
 }

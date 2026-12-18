@@ -1,5 +1,6 @@
 """Settings shared by every environment. Environment-specific modules import * from here."""
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -47,6 +48,7 @@ LOCAL_APPS = [
     "apps.menu",
     "apps.orders",
     "apps.inventory",
+    "apps.events",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -190,8 +192,10 @@ REST_FRAMEWORK = {
         # Public (customer website) booking API.
         "public_availability": env_str("PUBLIC_AVAILABILITY_THROTTLE_RATE", default="60/min"),
         "public_booking": env_str("PUBLIC_BOOKING_THROTTLE_RATE", default="10/min"),
+        "public_event_booking": env_str("PUBLIC_EVENT_BOOKING_THROTTLE_RATE", default="10/min"),
         # Public (customer website) online ordering.
         "public_order": env_str("PUBLIC_ORDER_THROTTLE_RATE", default="10/min"),
+        "public_delivery_check": env_str("PUBLIC_DELIVERY_CHECK_THROTTLE_RATE", default="30/min"),
         "public_tracking": env_str("PUBLIC_TRACKING_THROTTLE_RATE", default="30/min"),
     },
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
@@ -209,6 +213,8 @@ SIMPLE_JWT = {
     # Tokens carry the user's public UUID, never the internal bigint primary key.
     "USER_ID_FIELD": "public_id",
     "USER_ID_CLAIM": "user_id",
+    # Access tokens stop working as soon as the password changes (reset by a manager).
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 # Admin Portal refresh token cookie (see docs/architecture/admin-auth.md).
@@ -301,6 +307,11 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", default=False)
 EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", default=15)
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", default="NALA <orders@nala.restaurant>")
 
+#: Where new-booking alerts go when a branch has no email of its own (comma-separated).
+BOOKING_ALERT_EMAILS = env_list("BOOKING_ALERT_EMAILS", default=[])
+#: The admin portal, for links in staff alerts (blank: no link).
+ADMIN_PORTAL_URL = env_str("ADMIN_PORTAL_URL", default="")
+
 # The customer website (fallback when a branch has no website_url of its own). Order tracking
 # links in emails point here; production requires https.
 CUSTOMER_SITE_URL = env_str("CUSTOMER_SITE_URL", default="http://localhost:3000")
@@ -308,6 +319,24 @@ CUSTOMER_SITE_URL = env_str("CUSTOMER_SITE_URL", default="http://localhost:3000"
 ORDER_TRACKING_DAYS = env_int("ORDER_TRACKING_DAYS", default=30)
 #: Emails on each status change (accepted, out for delivery ...): built in, off by default.
 ORDER_STATUS_EMAILS = env_bool("ORDER_STATUS_EMAILS", default=False)
+
+# Online card payments (Stripe Checkout). Every branch has its own Stripe account, set by its
+# branch code: STRIPE_SECRET_KEY_RED and STRIPE_WEBHOOK_SECRET_RED, STRIPE_SECRET_KEY_GLO ...
+# (the webhook secret signs …/public/payments/stripe/webhook/, the same address for all).
+# There is deliberately no shared fallback: a branch without both keys can't take card
+# payments, so its money can never land in another branch's account.
+STRIPE_ACCOUNTS = {
+    name.removeprefix("STRIPE_SECRET_KEY_"): {
+        "secret_key": key,
+        "webhook_secret": os.environ.get(
+            "STRIPE_WEBHOOK_SECRET_" + name.removeprefix("STRIPE_SECRET_KEY_"), ""
+        ),
+    }
+    for name, key in os.environ.items()
+    if name.startswith("STRIPE_SECRET_KEY_")
+}
+#: How long the guest has to pay on Stripe's page (Stripe allows 30 minutes to 24 hours).
+STRIPE_CHECKOUT_MINUTES = env_int("STRIPE_CHECKOUT_MINUTES", default=30)
 
 # The branch the customer website serves when it asks for the "default" branch (bookings,
 # menu, orders, tracking). Single-branch for now; per-branch websites can instead address a

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 
-import { login, logout, restoreSession } from "@/features/auth/api/authApi";
+import { fetchCurrentUser, login, logout, restoreSession } from "@/features/auth/api/authApi";
 import type { AdminUser, LoginCredentials } from "@/features/auth/types";
 import {
   AuthContext,
@@ -9,8 +9,12 @@ import {
   type AuthContextValue,
   type AuthStatus,
 } from "@/providers/auth-context";
-import { onSessionExpired } from "@/services/api-client";
+import { BRANCHES_QUERY_KEY } from "@/providers/branch-context";
+import { onForbidden, onSessionExpired } from "@/services/api-client";
 import { activeBranchStore } from "@/services/branch-store";
+
+/** How often an open portal checks for changed permissions. */
+const ACCESS_CHECK_MS = 60_000;
 
 /** Drops every cached server response except the session entry, then marks signed out. */
 function clearSignedInData(queryClient: QueryClient): void {
@@ -44,6 +48,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const userId = session.data?.id;
+  const refreshUser = useCallback(async () => {
+    if (!userId) return;
+    const before = queryClient.getQueryData<AdminUser | null>(SESSION_QUERY_KEY);
+    const fresh = await fetchCurrentUser();
+    const current = queryClient.getQueryData<AdminUser | null>(SESSION_QUERY_KEY);
+    if (current?.id !== fresh.id) return; // signed out (or someone else in) meanwhile
+    const saved = queryClient.setQueryData<AdminUser | null>(SESSION_QUERY_KEY, fresh);
+    // Unchanged answers keep their identity, so this only runs when access changed.
+    if (saved?.access !== before?.access) {
+      await queryClient.invalidateQueries({ queryKey: BRANCHES_QUERY_KEY });
+    }
+  }, [queryClient, userId]);
+
+  // Keeps the menus in step with permission changes made elsewhere: every minute, when the
+  // window gets focus and after a refused request. The server checks each request anyway.
+  useEffect(() => {
+    if (!userId) return;
+    let running = false;
+    const check = () => {
+      if (running || document.visibilityState === "hidden") return;
+      running = true;
+      refreshUser()
+        .catch(() => undefined) // tried again at the next trigger
+        .finally(() => {
+          running = false;
+        });
+    };
+    const timer = window.setInterval(check, ACCESS_CHECK_MS);
+    window.addEventListener("focus", check);
+    const unsubscribe = onForbidden(check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+      unsubscribe();
+    };
+  }, [userId, refreshUser]);
+
   const value = useMemo<AuthContextValue>(() => {
     let status: AuthStatus;
     if (session.isPending) status = "loading";
@@ -67,8 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retry: () => {
         void session.refetch();
       },
+      refreshUser,
     };
-  }, [session, queryClient]);
+  }, [session, queryClient, refreshUser]);
 
   return <AuthContext value={value}>{children}</AuthContext>;
 }

@@ -1,6 +1,6 @@
 # Admin Portal authentication and UI shell
 
-Status: implemented in Phase 2. Roles, granular permissions and branch-scoped access are **not** implemented yet; see "Known limitations".
+Status: implemented in Phase 2. Roles, permissions and branch access were added later: [rbac.md](rbac.md).
 
 ## Strategy
 
@@ -40,7 +40,7 @@ The OpenAPI schema is at `/api/docs/`.
 
 ## Admin access policy (Phase 2)
 
-`apps.accounts.permissions.IsAdminPortalUser` allows users who are authenticated, active and `is_staff`. Customer accounts (`is_staff=False`) are refused at login and on every admin API. Future RBAC extends `is_admin_portal_user()` and `IsAdminPortalUser`; the auth flow itself won't need to change.
+`apps.accounts.permissions.IsAdminPortalUser` allows users who are authenticated, active and `is_staff`. Customer accounts (`is_staff=False`) are refused at login and on every admin API. What they may then do is decided by their roles ([rbac.md](rbac.md)).
 
 ## Development admin seeder
 
@@ -92,7 +92,7 @@ styles/        index.css: design tokens (@theme) taken from the HTML prototype
 
 ### Navigation and placeholders
 
-- `config/navigation.ts` defines sections, then modules, then sub-pages, each with an id, label, Lucide icon, path, description and display order. `permission` is a reserved, unevaluated field for future RBAC.
+- `config/navigation.ts` defines sections, then modules, then sub-pages, each with an id, label, Lucide icon, path, description and display order. `permission` is what each page needs; the sidebar, quick links and route guard use it ([rbac.md](rbac.md)).
 - Routes are generated from this config. Each module root redirects to its first sub-page, and every sub-page renders the shared `ModulePlaceholderPage`, so no menu link can be dead.
 - To add a page, add an entry to the config. When a module is built, replace its placeholder element in `app/routes.tsx` with the real page.
 
@@ -116,6 +116,6 @@ Not rendered yet, to avoid fake UI: global search, notifications and account set
 - An access token stays valid until it expires (at most 15 minutes) after logout. Logout revokes the refresh token, and the SPA discards the access token immediately.
 - Two browser tabs refreshing at exactly the same moment can race on rotation. The losing tab is signed out and asked to sign in again.
 - There is no forgot-password, remember-me, profile editing, password change or MFA. These are deliberately absent rather than shown as dead links.
-- There is no RBAC, menu filtering by permission or branch scoping yet. Every staff user sees every menu item.
+- Menu, pages and actions follow the person's roles at the selected branch ([rbac.md](rbac.md)).
 - The Playwright smoke test (`admin_portal/e2e/`, `npm run test:e2e`) needs the stack running and the admin seeded, so it is not part of CI yet.
 - Chrome logs one expected `401` from `refresh/` to the console when a signed-out page loads; it is the "no session" answer, not an error.

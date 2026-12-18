@@ -1,15 +1,22 @@
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui/Avatar";
+import { Overlay } from "@/components/ui/Overlay";
 import { Spinner } from "@/components/ui/Spinner";
+import { useToast } from "@/components/ui/toast-context";
+import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordForm";
 import { useDismiss } from "@/hooks/useDismiss";
+import { useAccess } from "@/providers/access-context";
 import { useAuth } from "@/providers/auth-context";
 import { cn } from "@/utils/cn";
 
 export function ProfileMenu() {
   const { user, signOut } = useAuth();
+  const { roles } = useAccess();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -26,7 +33,7 @@ export function ProfileMenu() {
   }, [open]);
 
   if (!user) return null;
-  const roleLabel = user.is_superuser ? "Super Admin" : "Administrator";
+  const roleLabel = user.is_superuser ? "Super Admin" : roles.join(", ") || "No role here";
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -55,7 +62,7 @@ export function ProfileMenu() {
           <span className="text-ink block max-w-40 truncate text-[0.8rem] font-bold">
             {user.name}
           </span>
-          <span className="text-muted block text-[0.7rem]">{roleLabel}</span>
+          <span className="text-muted block max-w-40 truncate text-[0.7rem]">{roleLabel}</span>
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -82,6 +89,18 @@ export function ProfileMenu() {
             ref={firstItemRef}
             type="button"
             role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setChangingPassword(true);
+            }}
+            className="text-ink-soft hover:bg-canvas focus:bg-canvas flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold outline-none"
+          >
+            <KeyRound className="size-4" aria-hidden="true" />
+            Change password
+          </button>
+          <button
+            type="button"
+            role="menuitem"
             disabled={signingOut}
             onClick={() => {
               void handleSignOut();
@@ -93,6 +112,22 @@ export function ProfileMenu() {
           </button>
         </div>
       )}
+      <Overlay
+        open={changingPassword}
+        size="sm"
+        title="Change password"
+        description="Signs you out on your other devices."
+        onClose={() => {
+          setChangingPassword(false);
+        }}
+      >
+        <ChangePasswordForm
+          onDone={() => {
+            setChangingPassword(false);
+            toast.show("Password changed");
+          }}
+        />
+      </Overlay>
     </div>
   );
 }

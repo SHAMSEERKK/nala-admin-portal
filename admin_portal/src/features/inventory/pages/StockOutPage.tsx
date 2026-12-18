@@ -100,7 +100,11 @@ export function StockOutPage() {
         title="Stock Out"
         description={`Stock taken out for the kitchen at ${activeBranch.name}. The batch that expires first is used first.`}
         actions={
-          <Button icon={<Minus className="size-4" aria-hidden="true" />} onClick={openDialog}>
+          <Button
+            allow="inventory.record_usage"
+            icon={<Minus className="size-4" aria-hidden="true" />}
+            onClick={openDialog}
+          >
             Record usage
           </Button>
         }
@@ -184,7 +188,11 @@ export function StockOutPage() {
             title="No usage recorded"
             description="Record stock taken out for the kitchen. Used quantities updated on a purchase also appear here."
             action={
-              <Button icon={<Minus className="size-4" aria-hidden="true" />} onClick={openDialog}>
+              <Button
+                allow="inventory.record_usage"
+                icon={<Minus className="size-4" aria-hidden="true" />}
+                onClick={openDialog}
+              >
                 Record usage
               </Button>
             }
@@ -274,6 +282,7 @@ export function StockOutPage() {
                           <div className="flex justify-end">
                             {!voided && t.source !== "stocktake" && (
                               <IconButton
+                                allow="inventory.adjust_stock"
                                 label={`Void usage of ${t.item.name}`}
                                 tone="danger"
                                 onClick={() => {

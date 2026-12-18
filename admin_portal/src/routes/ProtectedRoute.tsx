@@ -2,11 +2,12 @@ import { Navigate, Outlet, useLocation } from "react-router";
 
 import { FullPageError } from "@/components/feedback/FullPageError";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
+import { ChangePasswordPage } from "@/features/auth/pages/ChangePasswordPage";
 import { useAuth } from "@/providers/auth-context";
 
 /** Renders child routes only for an authenticated Admin Portal user. */
 export function ProtectedRoute() {
-  const { status, retry } = useAuth();
+  const { status, user, retry } = useAuth();
   const location = useLocation();
 
   if (status === "loading") return <FullPageLoader label="Checking your session…" />;
@@ -22,5 +23,6 @@ export function ProtectedRoute() {
   if (status === "unauthenticated") {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
+  if (user?.must_change_password) return <ChangePasswordPage />;
   return <Outlet />;
 }

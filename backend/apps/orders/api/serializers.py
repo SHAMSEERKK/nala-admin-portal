@@ -1,7 +1,19 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
-from apps.orders.models import BranchOrderSettings, Order, OrderStatus
-from apps.orders.services import allowed_next
+from apps.orders.availability import ordering_status, validate_order_hours
+from apps.orders.delivery import set_origin
+from apps.orders.models import (
+    BranchOrderSettings,
+    OfferKind,
+    Order,
+    OrderOffer,
+    OrderStatus,
+    PaymentMethod,
+)
+from apps.orders.payments import stripe_ready
+from apps.orders.services import STATUS_PERMISSIONS, allowed_next
 from apps.orders.tracking import tracking_state
 
 PHONE = r"^[0-9+()\-\s]{7,20}$"
@@ -22,6 +34,12 @@ class OrderItemSerializer(serializers.Serializer):
 
 
 class OrderListSerializer(serializers.ModelSerializer):
+    """``context["can"]``: the caller's permission codes at the order's branch. Without the
+    matching permission, contact details are blank and amounts null."""
+
+    CONTACT_FIELDS = ("customer_phone", "customer_email", "delivery_address")
+    AMOUNT_FIELDS = ("total", "subtotal", "delivery_fee", "discount")
+
     id = serializers.UUIDField(source="public_id", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     item_count = serializers.SerializerMethodField()
@@ -44,6 +62,18 @@ class OrderListSerializer(serializers.ModelSerializer):
             "payment_status",
         ]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "orders.view_order_customers" not in self.context["can"]:
+            data.update({f: "" for f in self.CONTACT_FIELDS if f in data})
+            for n in data.get("notifications", []):
+                n["recipient"] = ""
+        if "orders.view_order_amounts" not in self.context["can"]:
+            data.update({f: None for f in self.AMOUNT_FIELDS if f in data})
+            for line in data.get("items", []):
+                line["unit_price"] = line["line_total"] = None
+        return data
+
     def get_item_count(self, obj: Order) -> int:
         return sum(i.quantity for i in obj.items.all())
 
@@ -64,7 +94,11 @@ class OrderDetailSerializer(OrderListSerializer):
             "items",
             "subtotal",
             "delivery_fee",
+            "discount",
+            "offer_name",
             "payment_method",
+            "paid_at",
+            "refunded_at",
             "accepted_at",
             "preparing_at",
             "ready_at",
@@ -92,7 +126,8 @@ class OrderDetailSerializer(OrderListSerializer):
         ]
 
     def get_allowed_next(self, obj: Order) -> list[str]:
-        return allowed_next(obj)
+        """Next steps this person may take."""
+        return [x for x in allowed_next(obj) if STATUS_PERMISSIONS[x] in self.context["can"]]
 
     def get_notifications(self, obj: Order) -> list[dict]:
         return [
@@ -126,6 +161,16 @@ class OrderNotesSerializer(serializers.Serializer):
 
 
 class OrderSettingsSerializer(serializers.ModelSerializer):
+    """``origin_*`` (read only): where the delivery radius is measured from, looked up from
+    the branch postcode when a radius is saved. ``open_now`` / ``next_open``: the order
+    hours as they stand right now."""
+
+    order_hours = serializers.JSONField(required=False)
+    #: whether the server has its Stripe keys (online payment can only be on when it does)
+    stripe_ready = serializers.SerializerMethodField()
+    open_now = serializers.SerializerMethodField()
+    next_open = serializers.SerializerMethodField()
+
     class Meta:
         model = BranchOrderSettings
         fields = [
@@ -134,8 +179,77 @@ class OrderSettingsSerializer(serializers.ModelSerializer):
             "minimum_order",
             "max_quantity_per_item",
             "payment_note",
+            "order_hours",
+            "delivery_radius_miles",
+            "origin_postcode",
+            "origin_latitude",
+            "origin_longitude",
+            "pay_online",
+            "pay_on_delivery",
+            "stripe_ready",
+            "open_now",
+            "next_open",
         ]
-        extra_kwargs = {"max_quantity_per_item": {"min_value": 1, "max_value": 99}}
+        read_only_fields = ["origin_postcode", "origin_latitude", "origin_longitude"]
+        extra_kwargs = {
+            "max_quantity_per_item": {"min_value": 1, "max_value": 99},
+            "delivery_radius_miles": {"max_value": 100},
+        }
+
+    def validate_order_hours(self, value):
+        try:
+            return validate_order_hours(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
+    def get_stripe_ready(self, obj) -> bool:
+        return stripe_ready(obj.branch)
+
+    def validate(self, attrs):
+        online = attrs.get("pay_online", self.instance.pay_online if self.instance else False)
+        delivery = attrs.get(
+            "pay_on_delivery", self.instance.pay_on_delivery if self.instance else True
+        )
+        if not online and not delivery:
+            raise serializers.ValidationError(
+                {"pay_on_delivery": ["Keep at least one way to pay switched on."]}
+            )
+        if attrs.get("pay_online") and not stripe_ready(self.instance.branch):
+            raise serializers.ValidationError(
+                {"pay_online": ["This branch needs its own Stripe keys on the server first."]}
+            )
+        return attrs
+
+    def _status(self, obj):
+        if not hasattr(self, "_hours_status"):
+            self._hours_status = ordering_status(obj, obj.branch)
+        return self._hours_status
+
+    def get_open_now(self, obj) -> bool:
+        return self._status(obj)["open"]
+
+    def get_next_open(self, obj):
+        when = self._status(obj)["next_open"]
+        return when.isoformat() if when else None
+
+    def save(self, **kwargs):
+        settings = super().save(**kwargs)
+        if settings.delivery_radius_miles is not None:
+            # (Re)measure from the branch postcode; it may have changed since.
+            if set_origin(settings, settings.branch):
+                settings.save(
+                    update_fields=["origin_postcode", "origin_latitude", "origin_longitude"]
+                )
+            elif settings.origin_latitude is None:
+                raise serializers.ValidationError(
+                    {
+                        "delivery_radius_miles": [
+                            "We couldn't find the restaurant's postcode to measure from. "
+                            "Check the postcode in Settings, then try again."
+                        ]
+                    }
+                )
+        return settings
 
 
 # --- public (customer website) ----------------------------------------------------------------
@@ -158,6 +272,8 @@ class PublicOrderCreateSerializer(serializers.Serializer):
     customer_phone = serializers.RegexField(PHONE, max_length=30)
     delivery_address = serializers.CharField(min_length=10, max_length=500)
     customer_notes = serializers.CharField(max_length=500, allow_blank=True, required=False)
+    #: card_online: pay now on Stripe's page; pay_on_delivery. Omitted: the branch's default.
+    payment_method = serializers.ChoiceField(choices=PaymentMethod.choices, required=False)
 
     def validate_customer_phone(self, value: str) -> str:
         if sum(c.isdigit() for c in value) < 10:
@@ -201,6 +317,8 @@ class PublicOrderSerializer(serializers.ModelSerializer):
             "items",
             "subtotal",
             "delivery_fee",
+            "discount",
+            "offer_name",
             "total",
             "currency",
             "payment_method",
@@ -223,3 +341,51 @@ class PublicOrderSerializer(serializers.ModelSerializer):
 
     def get_branch(self, obj: Order) -> dict:
         return {"name": obj.branch.name, "phone": obj.branch.phone, "timezone": obj.branch.timezone}
+
+
+class OfferSerializer(serializers.ModelSerializer):
+    """A whole-order offer as staff manage it."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    class Meta:
+        model = OrderOffer
+        fields = [
+            "id",
+            "name",
+            "kind",
+            "kind_label",
+            "value",
+            "min_subtotal",
+            "starts_on",
+            "ends_on",
+            "active",
+            "updated_at",
+        ]
+        read_only_fields = ["updated_at"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Give the offer a name guests will see.")
+        return value
+
+    def validate(self, attrs):
+        get = lambda f, d=None: attrs.get(f, getattr(self.instance, f, d))  # noqa: E731
+        kind, value = get("kind"), get("value") or Decimal("0")
+        errors = {}
+        if get("min_subtotal") is not None and get("min_subtotal") < 0:
+            errors["min_subtotal"] = ["The minimum can't be below 0."]
+        if kind == OfferKind.PERCENT_OFF and not (0 < value <= 100):
+            errors["value"] = ["Enter a percentage from 1 to 100."]
+        elif kind == OfferKind.AMOUNT_OFF and value <= 0:
+            errors["value"] = ["Enter the amount to take off, e.g. 5.00."]
+        elif kind == OfferKind.FREE_DELIVERY:
+            attrs["value"] = Decimal("0")
+        start, end = get("starts_on"), get("ends_on")
+        if start and end and end < start:
+            errors["ends_on"] = ["The end date is before the start date."]
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs

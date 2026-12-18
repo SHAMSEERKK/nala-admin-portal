@@ -103,6 +103,7 @@ export function WastageLogsPage() {
         description={`Stock thrown away at ${activeBranch.name}, with the reason and the financial loss.`}
         actions={
           <Button
+            allow="inventory.record_waste"
             icon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               setLogging(true);
@@ -325,6 +326,7 @@ export function WastageLogsPage() {
                         <td className={cn(cell.td, "text-right")}>
                           {!voided && t.source !== "stocktake" && t.source !== "expired" && (
                             <RowAction
+                              allow="inventory.adjust_stock"
                               label={`Void waste entry for ${t.item.name}`}
                               icon={<Ban className="size-3.5" aria-hidden="true" />}
                               onClick={() => {

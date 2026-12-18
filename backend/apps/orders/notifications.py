@@ -28,15 +28,11 @@ from apps.orders.tracking import tracking_url
 
 logger = logging.getLogger(__name__)
 
-#: Statuses that would trigger a status-update email (when ORDER_STATUS_EMAILS is on).
+#: Statuses that trigger a status-update email (when ORDER_STATUS_EMAILS is on). The restaurant
+#: chose (2026-12-17) to email guests only when the order leaves for delivery; every other
+#: step shows on the order's tracking page instead.
 STATUS_EMAILS = {
-    OrderStatus.ACCEPTED: "Your order has been accepted",
-    OrderStatus.PREPARING: "Your order is being prepared",
-    OrderStatus.READY: "Your order is ready",
     OrderStatus.OUT_FOR_DELIVERY: "Your order is on its way",
-    OrderStatus.COMPLETED: "Your order has been delivered",
-    OrderStatus.REJECTED: "We couldn't accept your order",
-    OrderStatus.CANCELLED: "Your order has been cancelled",
 }
 
 
@@ -54,7 +50,7 @@ def _dispatch(notification: OrderNotification, token: str | None) -> None:
     transaction.on_commit(send)
 
 
-def queue_confirmation(order: Order, token: str) -> OrderNotification:
+def queue_confirmation(order: Order, token: str | None) -> OrderNotification:
     notification = OrderNotification.objects.create(
         order=order, kind=NotificationKind.CONFIRMATION, recipient=order.customer_email
     )

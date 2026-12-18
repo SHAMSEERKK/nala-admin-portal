@@ -4,7 +4,6 @@ statistics, timeline and protection rules (PostgreSQL)."""
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth.models import Permission
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.dining.models import Reservation, RestaurantTable, TableSection
@@ -92,29 +91,16 @@ def test_cross_branch_access_is_refused(frozen, api_client, admin_user, branches
     assert response.status_code == 404
 
 
-def test_staff_without_branch_or_permission_is_refused(
-    frozen, api_client, django_user_model, setup_branch
+def test_staff_of_another_branch_are_refused(
+    frozen, api_client, staff_with, setup_branch, branches
 ):
-    staff = django_user_model.objects.create_user(
-        email="s@n.test", password="p-pass-123", is_staff=True
-    )
+    staff = staff_with(branches["GLO"], "dining.view_tables")
     client = client_for(api_client, staff, setup_branch["branch"])
-    # No branch assignment yet -> branch not found for this user.
-    assert client.get(f"{BASE}/tables/").status_code in (403, 404)
-    staff.user_permissions.add(Permission.objects.get(codename="view_tables"))
-    assert client.get(f"{BASE}/tables/").status_code == 404  # still no branch access
+    assert client.get(f"{BASE}/tables/").status_code == 404
 
 
-def test_missing_permission_returns_403(
-    frozen, api_client, django_user_model, setup_branch, monkeypatch
-):
-    from apps.branches.models import BranchQuerySet
-
-    monkeypatch.setattr(BranchQuerySet, "accessible_to", lambda self, user: self.active())
-    staff = django_user_model.objects.create_user(
-        email="v@n.test", password="p-pass-123", is_staff=True
-    )
-    staff.user_permissions.add(Permission.objects.get(codename="view_tables"))
+def test_missing_permission_returns_403(frozen, api_client, staff_with, setup_branch):
+    staff = staff_with(setup_branch["branch"], "dining.view_tables")
     client = client_for(api_client, staff, setup_branch["branch"])
     assert client.get(f"{BASE}/tables/").status_code == 200
     assert new_table(client, setup_branch["section"]).status_code == 403
@@ -466,3 +452,47 @@ def test_public_api_accepts_idempotency_key_from_the_customer_website(api_client
     assert response.status_code == 200
     allowed = response["access-control-allow-headers"]
     assert "idempotency-key" in allowed and "content-type" in allowed
+
+
+def test_public_booking_emails_the_guest_once(
+    frozen, api_client, setup_branch, django_capture_on_commit_callbacks
+):
+    from django.core import mail
+
+    branch = setup_branch["branch"]
+    branch.email = "restaurant@example.com"
+    branch.save(update_fields=["email"])
+    avail = api_client.get(
+        f"{PUBLIC}/branches/{branch.slug}/availability/", {"date": TODAY, "guests": 2}
+    )
+    slot = next(s for s in avail.json()["slots"] if s["available"])
+    body = api_client.post(
+        f"{PUBLIC}/branches/{branch.slug}/holds/",
+        {"start_at": slot["start_at"], "guest_count": 2},
+        format="json",
+    ).json()
+    details = {
+        "hold_token": body["hold_token"],
+        "customer_name": "Priya Shah",
+        "customer_phone": "07700 900123",
+        "customer_email": "priya@example.com",
+    }
+    with django_capture_on_commit_callbacks(execute=True):
+        first = api_client.post(
+            f"{PUBLIC}/holds/{body['hold_id']}/confirm/", details, format="json"
+        )
+    with django_capture_on_commit_callbacks(execute=True):
+        again = api_client.post(
+            f"{PUBLIC}/holds/{body['hold_id']}/confirm/", details, format="json"
+        )
+    assert first.status_code == again.status_code == 200
+    assert len(mail.outbox) == 2  # guest + restaurant; the repeated submit sends nothing
+    email = next(m for m in mail.outbox if m.to == ["priya@example.com"])
+    alert = next(m for m in mail.outbox if m.to == ["restaurant@example.com"])
+    assert "New table booking" in alert.subject and alert.reply_to == ["priya@example.com"]
+    assert "07700 900123" in alert.body and "Confirmed" in alert.body
+    reference = first.json()["reference"]
+    assert email.to == ["priya@example.com"]
+    assert reference in email.subject and "Your table is booked" in email.subject
+    assert "Priya" in email.body and reference in email.body and "Guests:    2" in email.body
+    assert reference in email.alternatives[0][0]

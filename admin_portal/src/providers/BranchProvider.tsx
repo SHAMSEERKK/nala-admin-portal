@@ -8,6 +8,8 @@ import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Button } from "@/components/ui/Button";
 import { fetchAccessibleBranches } from "@/features/branches/api/branchesApi";
 import { useAuth } from "@/providers/auth-context";
+import type { Permission } from "@/config/permissions";
+import { AccessContext, type Access } from "@/providers/access-context";
 import {
   BranchContext,
   BRANCHES_QUERY_KEY,
@@ -77,6 +79,19 @@ export function BranchProvider() {
     [branches, activeBranch, selectBranch],
   );
 
+  const userAccess = user?.access;
+  const activeBranchId = activeBranch?.id;
+  const access = useMemo<Access>(() => {
+    const here = activeBranchId ? userAccess?.branches[activeBranchId] : undefined;
+    const codes = new Set(here?.permissions);
+    const central = new Set(userAccess?.central);
+    return {
+      can: (permission: Permission) => codes.has(permission),
+      canCentral: (permission: Permission) => central.has(permission),
+      roles: here?.roles ?? [],
+    };
+  }, [userAccess, activeBranchId]);
+
   if (branchesQuery.isPending) return <FullPageLoader label="Loading your branches…" />;
   if (branchesQuery.isError) {
     return (
@@ -96,7 +111,7 @@ export function BranchProvider() {
           </span>
           <h1 className="text-ink text-lg font-bold">No branch access yet</h1>
           <p className="text-muted mt-1.5 text-sm">
-            Your account isn&apos;t assigned to any restaurant branch. Ask a Super Admin to give you
+            Your account isn&apos;t assigned to any restaurant branch. Ask your manager to give you
             access.
           </p>
           <Button
@@ -114,7 +129,9 @@ export function BranchProvider() {
 
   return (
     <BranchContext value={value}>
-      <Outlet />
+      <AccessContext value={access}>
+        <Outlet />
+      </AccessContext>
     </BranchContext>
   );
 }

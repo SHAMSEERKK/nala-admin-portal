@@ -21,10 +21,16 @@ const allChildPages = allItems.flatMap((item) =>
 );
 /** Sub-pages that are real screens now (Tables, Reservations, Inventory, Wastage, Reports). */
 const BUILT = new Set([
+  "/users/admins",
+  "/users/roles",
+  "/users/permissions",
   "/settings/general",
   "/orders/all",
   "/orders/online",
   "/orders/cancelled",
+  "/orders/offers",
+  "/events/all",
+  "/events/bookings",
   "/menu/categories",
   "/menu/products",
   "/menu/availability",

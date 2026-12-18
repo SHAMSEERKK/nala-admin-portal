@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { Spinner } from "@/components/ui/Spinner";
+import type { Permission } from "@/config/permissions";
+import { useAllowed } from "@/providers/access-context";
 import { cn } from "@/utils/cn";
 
 type Variant = "primary" | "secondary" | "ghost";
@@ -23,6 +25,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
   loading?: boolean;
   icon?: ReactNode;
+  /** Hide the button from people without this permission at the active branch. */
+  allow?: Permission;
 }
 
 export function Button({
@@ -34,8 +38,11 @@ export function Button({
   children,
   disabled,
   type = "button",
+  allow,
   ...rest
 }: ButtonProps) {
+  const allowed = useAllowed(allow);
+  if (!allowed) return null;
   return (
     <button
       type={type}

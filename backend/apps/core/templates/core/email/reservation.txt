@@ -1,0 +1,17 @@
+{% autoescape off %}{% if pending %}Thank you{% if first_name %}, {{ first_name }}{% endif %}.
+
+We've received your table request at NALA {{ branch.name }}. It isn't confirmed yet: we'll be in touch shortly to confirm it.{% else %}See you soon{% if first_name %}, {{ first_name }}{% endif %}.
+
+Your table at NALA {{ branch.name }} is booked.{% endif %}
+
+Reference: {{ res.reference }}
+Date:      {{ when }}
+Time:      {{ time }}
+Guests:    {{ res.guest_count }}
+Name:      {{ res.customer_name }}
+{% if res.special_requests %}
+Your requests: {{ res.special_requests }}
+{% endif %}
+To change or cancel,{% if branch.phone %} call {{ branch.name }} on {{ branch.phone }}{% else %} reply to this email{% endif %}.
+{% if branch_address %}NALA {{ branch.name }}, {{ branch_address }}{% endif %}
+{% endautoescape %}

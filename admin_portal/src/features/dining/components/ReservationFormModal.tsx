@@ -16,8 +16,11 @@ import { DurationSelect, ScheduleLine } from "@/features/dining/components/SlotF
 import { slotOptionLabel } from "@/features/dining/slotLabels";
 import { TablePicker } from "@/features/dining/components/TablePicker";
 import { WalkInForm } from "@/features/dining/components/WalkInForm";
+import { EventReservationForm } from "@/features/events/components/EventReservationForm";
+import { BOOKING_MODES, type BookingMode } from "@/features/events/labels";
 import { useDiningMutation, useDiningQuery } from "@/features/dining/hooks/useDining";
 import type { ReservationDetail, Slot } from "@/features/dining/types";
+import { useAccess } from "@/providers/access-context";
 import { useBranch } from "@/providers/branch-context";
 import type { ApiError } from "@/services/api-error";
 import { formatDay, formatTime, localDate, newIdempotencyKey, todayIn } from "@/utils/datetime";
@@ -54,26 +57,20 @@ function FormSwitcher({
   onCreated: (reservation: ReservationDetail) => void;
 }) {
   const { activeBranch } = useBranch();
-  const [walkIn, setWalkIn] = useState(Boolean(initial.walkIn));
+  const [mode, setMode] = useState<BookingMode>(initial.walkIn ? "walk_in" : "booking");
   // Keyed by branch: switching branch starts over (slots and tables are per branch).
-  return walkIn ? (
-    <WalkInForm
-      key={activeBranch.id}
-      onClose={onClose}
-      onCreated={onCreated}
-      onSwitchToReservation={() => {
-        setWalkIn(false);
-      }}
-    />
+  if (mode === "event") {
+    return <EventReservationForm key={activeBranch.id} onClose={onClose} onSwitch={setMode} />;
+  }
+  return mode === "walk_in" ? (
+    <WalkInForm key={activeBranch.id} onClose={onClose} onCreated={onCreated} onSwitch={setMode} />
   ) : (
     <ReservationForm
       key={activeBranch.id}
       initial={initial}
       onClose={onClose}
       onCreated={onCreated}
-      onSwitchToWalkIn={() => {
-        setWalkIn(true);
-      }}
+      onSwitch={setMode}
     />
   );
 }
@@ -82,12 +79,12 @@ function ReservationForm({
   initial,
   onClose,
   onCreated,
-  onSwitchToWalkIn,
+  onSwitch,
 }: {
   initial: ReservationFormInitial;
   onClose: () => void;
   onCreated: (reservation: ReservationDetail) => void;
-  onSwitchToWalkIn: () => void;
+  onSwitch: (mode: BookingMode) => void;
 }) {
   const { activeBranch } = useBranch();
   const tz = activeBranch.timezone;
@@ -108,7 +105,10 @@ function ReservationForm({
   const [email, setEmail] = useState("");
   const [requests, setRequests] = useState("");
   const [notes, setNotes] = useState("");
-  const [overbook, setOverbook] = useState(Boolean(initial.override));
+  const { can } = useAccess();
+  const [overbook, setOverbook] = useState(
+    Boolean(initial.override) && can("dining.confirm_reservations"),
+  );
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -221,16 +221,13 @@ function ReservationForm({
           submit();
         }}
       >
-        <SegmentedTabs<"booking" | "walk_in">
+        <SegmentedTabs<BookingMode>
           label="Booking type"
           value="booking"
           onChange={(m) => {
-            if (m === "walk_in") onSwitchToWalkIn();
+            if (m !== "booking") onSwitch(m);
           }}
-          options={[
-            { value: "booking", label: "Reservation" },
-            { value: "walk_in", label: "Walk-in" },
-          ]}
+          options={BOOKING_MODES}
         />
 
         {error && !noAvailability && Object.keys(fe).length === 0 && (
@@ -477,17 +474,19 @@ function ReservationForm({
           </div>
         </FormSection>
 
-        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
-          <SwitchField
-            label="Manager override if full"
-            description="Lets you pick a fully booked time: the booking is accepted as overbooked with no table assigned. It never shares a table."
-            checked={overbook}
-            onChange={(v) => {
-              setOverbook(v);
-              if (!v) resetSelection();
-            }}
-          />
-        </div>
+        {can("dining.confirm_reservations") && (
+          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
+            <SwitchField
+              label="Manager override if full"
+              description="Lets you pick a fully booked time: the booking is accepted as overbooked with no table assigned. It never shares a table."
+              checked={overbook}
+              onChange={(v) => {
+                setOverbook(v);
+                if (!v) resetSelection();
+              }}
+            />
+          </div>
+        )}
 
         <section
           aria-label="Reservation summary"
